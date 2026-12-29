@@ -28,6 +28,8 @@
     constructor(x, y) {
       this.spawnX = x;
       this.spawnY = y;
+      this.checkpointX = x;
+      this.checkpointY = y;
       this.x = x;
       this.y = y;
       this.width = 34;
@@ -35,6 +37,10 @@
       this.vx = 0;
       this.vy = 0;
       this.facing = 1; // 1 = right, -1 = left
+
+      this.maxHealth = 100;
+      this.health = 100;
+      this.invulnTimer = 0;
 
       this.onGround = false;
       this._standingPlatform = null;
@@ -57,11 +63,17 @@
     }
 
     reset(x, y) {
-      this.x = typeof x === "number" ? x : this.spawnX;
-      this.y = typeof y === "number" ? y : this.spawnY;
+      const rx = typeof x === "number" ? x : this.spawnX;
+      const ry = typeof y === "number" ? y : this.spawnY;
+      this.checkpointX = rx;
+      this.checkpointY = ry;
+      this.x = rx;
+      this.y = ry;
       this.vx = 0;
       this.vy = 0;
       this.facing = 1;
+      this.health = this.maxHealth;
+      this.invulnTimer = 0;
       this.onGround = false;
       this._standingPlatform = null;
       this.state = PlayerStates.IDLE;
@@ -69,6 +81,38 @@
       this._landingTimer = 0;
       this._interactTimer = 0;
       this._damagedTimer = 0;
+    }
+
+    setCheckpoint(x, y) {
+      this.checkpointX = x;
+      this.checkpointY = y;
+    }
+
+    applyDamage(amount, knockbackDir) {
+      if (this.invulnTimer > 0) {
+        return false;
+      }
+      this.health = Math.max(0, this.health - (amount || 20));
+      this.invulnTimer = 1.25;
+      if (this.health <= 0) {
+        this.respawnAtCheckpoint();
+        return true;
+      }
+      this.triggerDamage(knockbackDir);
+      return true;
+    }
+
+    respawnAtCheckpoint() {
+      this.x = this.checkpointX;
+      this.y = this.checkpointY;
+      this.vx = 0;
+      this.vy = 0;
+      this.health = this.maxHealth;
+      this.invulnTimer = 1.5;
+      this.onGround = false;
+      this._standingPlatform = null;
+      this._damagedTimer = 0;
+      this.state = PlayerStates.IDLE;
     }
 
     triggerInteract() {
@@ -104,6 +148,9 @@
       }
       if (this._damagedTimer > 0) {
         this._damagedTimer = Math.max(0, this._damagedTimer - dt);
+      }
+      if (this.invulnTimer > 0) {
+        this.invulnTimer = Math.max(0, this.invulnTimer - dt);
       }
 
       const moveLeft = input.isAnyDown(["KeyA", "ArrowLeft"]);
@@ -208,10 +255,10 @@
         }
       }
 
-      // Magma hazard check
+      // Magma hazard check (deals 35 damage and respawns at checkpoint)
       if (typeof hazardY === "number" && this.y + this.height >= hazardY) {
-        this.triggerDamage(-this.facing);
-        this.y = hazardY - this.height - 4;
+        this.health = Math.max(0, this.health - 35);
+        this.respawnAtCheckpoint();
       }
 
       // Resolve animation state
@@ -286,9 +333,9 @@
           break;
       }
 
-      // Damaged flicker
+      // Damaged / invulnerability flicker
       if (
-        this.state === PlayerStates.DAMAGED &&
+        (this.state === PlayerStates.DAMAGED || this.invulnTimer > 0) &&
         Math.floor(elapsedTime * 22) % 2 === 0
       ) {
         ctx.save();

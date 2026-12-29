@@ -77,6 +77,31 @@
         { id: "CS-02", x: 1990, y: WORLD.HEIGHT - 295 - 54, width: 42, height: 54, calibrated: false },
         { id: "CS-03", x: 2980, y: WORLD.HEIGHT - 140 - 54, width: 42, height: 54, calibrated: false }
       ];
+
+      // Phase 6 Hazards (with fair warnings)
+      this.steamVents = [
+        { x: 310, y: WORLD.HEIGHT - 120, width: 32, jetHeight: 115, cycle: 3.4, timer: 0.4 },
+        { x: 2710, y: WORLD.HEIGHT - 140, width: 32, jetHeight: 120, cycle: 3.6, timer: 1.8 }
+      ];
+
+      this.fallingRocks = [
+        { x: 860, startY: 50, y: 50, radius: 16, cycle: 4.0, timer: 0.5, vy: 0, state: "idle" },
+        { x: 2050, startY: 50, y: 50, radius: 16, cycle: 4.2, timer: 2.1, vy: 0, state: "idle" }
+      ];
+
+      this.rotatingMachinery = [
+        { x: 1020, y: WORLD.HEIGHT - 270, radius: 24, angle: 0, speed: 2.6 },
+        { x: 2860, y: WORLD.HEIGHT - 170, radius: 26, angle: 0, speed: -2.8 }
+      ];
+
+      this.crushingPresses = [
+        { x: 1940, baseY: WORLD.HEIGHT - 440, y: WORLD.HEIGHT - 440, width: 52, height: 64, travel: 82, cycle: 3.8, timer: 0 }
+      ];
+
+      this.heatedSurfaces = [
+        { x: 150, y: WORLD.HEIGHT - 124, width: 76, height: 8 },
+        { x: 2790, y: WORLD.HEIGHT - 144, width: 84, height: 8 }
+      ];
     }
 
     resetPlatforms() {
@@ -136,10 +161,182 @@
         const sy = st.y + st.height * 0.5;
         if (Math.hypot(px - sx, py - sy) <= 78 && !st.calibrated) {
           st.calibrated = true;
+          player.setCheckpoint(st.x, st.y - 10);
           return st;
         }
       }
       return null;
+    }
+
+    updateHazards(dt, elapsedTime, player) {
+      const px = player.x;
+      const py = player.y;
+      const pw = player.width;
+      const ph = player.height;
+      const pcx = px + pw * 0.5;
+      const pcy = py + ph * 0.5;
+
+      // 1. Steam Vents (0-1.8s idle, 1.8-2.5s warning, 2.5-3.4s active jet)
+      for (let i = 0; i < this.steamVents.length; i += 1) {
+        const v = this.steamVents[i];
+        v.timer = (v.timer + dt) % v.cycle;
+        const active = v.timer >= v.cycle - 0.9;
+        if (active) {
+          const jx = v.x;
+          const jy = v.y - v.jetHeight;
+          if (px + pw > jx && px < jx + v.width && py + ph > jy && py < v.y) {
+            player.applyDamage(20, pcx < jx + v.width * 0.5 ? -1 : 1);
+          }
+        }
+      }
+
+      // 2. Falling Rocks (idle -> warning -> falling)
+      for (let i = 0; i < this.fallingRocks.length; i += 1) {
+        const r = this.fallingRocks[i];
+        r.timer += dt;
+        if (r.state === "idle" && r.timer >= r.cycle - 1.4) {
+          r.state = "warning";
+        } else if (r.state === "warning" && r.timer >= r.cycle - 0.6) {
+          r.state = "falling";
+          r.vy = 120;
+        } else if (r.state === "falling") {
+          r.vy += 980 * dt;
+          r.y += r.vy * dt;
+          if (Math.hypot(pcx - r.x, pcy - r.y) < r.radius + 16) {
+            player.applyDamage(25, pcx < r.x ? -1 : 1);
+          }
+          if (r.y > this.hazardY) {
+            r.state = "idle";
+            r.y = r.startY;
+            r.vy = 0;
+            r.timer = 0;
+          }
+        }
+      }
+
+      // 3. Rotating Machinery
+      for (let i = 0; i < this.rotatingMachinery.length; i += 1) {
+        const m = this.rotatingMachinery[i];
+        m.angle = (m.angle + m.speed * dt) % (Math.PI * 2);
+        if (Math.hypot(pcx - m.x, pcy - m.y) < m.radius + 14) {
+          player.applyDamage(25, pcx < m.x ? -1 : 1);
+        }
+      }
+
+      // 4. Crushing Presses
+      for (let i = 0; i < this.crushingPresses.length; i += 1) {
+        const cp = this.crushingPresses[i];
+        cp.timer = (cp.timer + dt) % cp.cycle;
+        const t = cp.timer / cp.cycle;
+        if (t < 0.55) {
+          cp.y = cp.baseY;
+        } else if (t < 0.72) {
+          const p = (t - 0.55) / 0.17;
+          cp.y = cp.baseY + cp.travel * p;
+        } else {
+          const p = 1 - (t - 0.72) / 0.28;
+          cp.y = cp.baseY + cp.travel * p;
+        }
+        if (px + pw > cp.x && px < cp.x + cp.width && py + ph > cp.y && py < cp.y + cp.height) {
+          player.applyDamage(30, pcx < cp.x + cp.width * 0.5 ? -1 : 1);
+        }
+      }
+
+      // 5. Heated Surfaces
+      for (let i = 0; i < this.heatedSurfaces.length; i += 1) {
+        const hs = this.heatedSurfaces[i];
+        if (px + pw > hs.x && px < hs.x + hs.width && py + ph >= hs.y && py <= hs.y + hs.height + 4) {
+          player.applyDamage(15, pcx < hs.x + hs.width * 0.5 ? -1 : 1);
+        }
+      }
+    }
+
+    drawHazards(ctx, cameraX, elapsedTime) {
+      ctx.save();
+      ctx.translate(-cameraX, 0);
+
+      // Heated Surfaces
+      for (let i = 0; i < this.heatedSurfaces.length; i += 1) {
+        const hs = this.heatedSurfaces[i];
+        const glow = 0.65 + Math.sin(elapsedTime * 6 + i) * 0.3;
+        ctx.fillStyle = "rgba(255, 92, 18, " + glow.toFixed(2) + ")";
+        ctx.fillRect(hs.x, hs.y, hs.width, hs.height);
+      }
+
+      // Steam Vents
+      for (let i = 0; i < this.steamVents.length; i += 1) {
+        const v = this.steamVents[i];
+        const warning = v.timer >= v.cycle - 1.6 && v.timer < v.cycle - 0.9;
+        const active = v.timer >= v.cycle - 0.9;
+        ctx.fillStyle = warning ? PALETTE.magmaBright : "#4a3830";
+        ctx.fillRect(v.x, v.y - 6, v.width, 6);
+        if (active) {
+          const grad = ctx.createLinearGradient(0, v.y, 0, v.y - v.jetHeight);
+          grad.addColorStop(0, "rgba(255, 220, 180, 0.85)");
+          grad.addColorStop(1, "rgba(255, 140, 60, 0)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(v.x + 3, v.y - v.jetHeight, v.width - 6, v.jetHeight);
+        }
+      }
+
+      // Falling Rocks
+      for (let i = 0; i < this.fallingRocks.length; i += 1) {
+        const r = this.fallingRocks[i];
+        if (r.state === "warning") {
+          ctx.strokeStyle = "rgba(255, 106, 26, 0.7)";
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(r.x, r.startY);
+          ctx.lineTo(r.x, this.hazardY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        if (r.state !== "idle") {
+          ctx.fillStyle = "#3a2b25";
+          ctx.strokeStyle = PALETTE.brassMid;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      // Rotating Machinery
+      for (let i = 0; i < this.rotatingMachinery.length; i += 1) {
+        const m = this.rotatingMachinery[i];
+        ctx.save();
+        ctx.translate(m.x, m.y);
+        ctx.rotate(m.angle);
+        ctx.fillStyle = "#3b2c27";
+        ctx.strokeStyle = PALETTE.magmaBright;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, m.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        for (let t = 0; t < 6; t += 1) {
+          const a = (t / 6) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(a) * m.radius, Math.sin(a) * m.radius);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Crushing Presses
+      for (let i = 0; i < this.crushingPresses.length; i += 1) {
+        const cp = this.crushingPresses[i];
+        const warn = cp.timer / cp.cycle >= 0.4 && cp.timer / cp.cycle < 0.55;
+        ctx.fillStyle = "#2b211e";
+        ctx.strokeStyle = warn ? PALETTE.slagRed : PALETTE.brassBright;
+        ctx.lineWidth = 2;
+        ctx.fillRect(cp.x, cp.y, cp.width, cp.height);
+        ctx.strokeRect(cp.x, cp.y, cp.width, cp.height);
+      }
+
+      ctx.restore();
     }
 
     drawParallax(ctx, cameraX, elapsedTime) {

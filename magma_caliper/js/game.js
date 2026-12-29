@@ -257,6 +257,7 @@
 
       if (this.state.is(GameStates.RUNNING)) {
         this.level.updateFixed(fixedDt, elapsed);
+        this.level.updateHazards(fixedDt, elapsed, this.player);
         if (this.input.wasAnyJustPressed(["KeyE"])) {
           const calibrated = this.level.tryCalibrateNear(this.player);
           if (calibrated) {
@@ -310,6 +311,7 @@
       this.renderer.registerLayer("architecture", 30, (ctx, frame) => {
         this.level.drawParallax(ctx, this.cameraX, frame.elapsedTime);
         this.level.drawWorld(ctx, this.cameraX, frame.elapsedTime, this.renderer, this.player);
+        this.level.drawHazards(ctx, this.cameraX, frame.elapsedTime);
       });
 
       this.renderer.registerLayer("caliper", 40, (ctx, frame) => {
@@ -590,6 +592,20 @@
     _drawInGameOverlay(ctx, frame) {
       const cx = WORLD.WIDTH * 0.5;
       const cy = WORLD.HEIGHT * 0.45;
+
+      // Health Bar HUD
+      const hpX = WORLD.WIDTH * 0.5 - 120;
+      const hpY = 18;
+      const hpW = 240;
+      const hpH = 14;
+      const hpPct = Utils.clamp(this.player.health / this.player.maxHealth, 0, 1);
+      ctx.fillStyle = "rgba(15, 10, 8, 0.85)";
+      ctx.fillRect(hpX, hpY, hpW, hpH);
+      ctx.fillStyle = hpPct > 0.35 ? PALETTE.magmaBright : PALETTE.slagRed;
+      ctx.fillRect(hpX + 2, hpY + 2, (hpW - 4) * hpPct, hpH - 4);
+      ctx.strokeStyle = PALETTE.brassBright;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(hpX, hpY, hpW, hpH);
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
