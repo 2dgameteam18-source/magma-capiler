@@ -18,12 +18,14 @@
       "Viewport",
       "Renderer",
       "Engine",
+      "InputManager",
+      "Player",
       "MenuManager"
     ],
     "Game"
   );
 
-  const { Config, Utils, EventBus, GameStates, StateManager, Viewport, Renderer, Engine, MenuManager } = MC;
+  const { Config, Utils, EventBus, GameStates, StateManager, Viewport, Renderer, Engine, InputManager, Player, MenuManager } = MC;
   const { WORLD, PALETTE, LEVELS, AMBIENCE, TITLE, VERSION, PHASE } = Config;
 
   class Game {
@@ -43,6 +45,13 @@
       this.state = new StateManager(this.events, GameStates.BOOT);
       this.viewport = new Viewport(canvas, container, this.events);
       this.renderer = new Renderer(canvas, this.viewport);
+      this.input = new InputManager();
+      this.player = new Player(110, WORLD.HEIGHT - 98 - 58);
+      this._platforms = [
+        { x: 0, y: WORLD.HEIGHT - 98, width: 286, height: 26 },
+        { x: 430, y: WORLD.HEIGHT - 168, width: 420, height: 22 },
+        { x: WORLD.WIDTH - 286, y: WORLD.HEIGHT - 98, width: 286, height: 26 }
+      ];
 
       this.menu = new MenuManager({
         onPlay: () => this.startGame(),
@@ -82,6 +91,7 @@
 
     init() {
       this.viewport.attach();
+      this.input.attach();
       window.addEventListener("keydown", this._boundKeyDown);
 
       this.state.transitionTo(GameStates.MENU);
@@ -91,6 +101,7 @@
 
     startGame() {
       if (this.state.is(GameStates.MENU) || this.state.is(GameStates.READY)) {
+        this.player.reset();
         this.state.transitionTo(GameStates.RUNNING, { reason: "play" });
         this.menu.hideMenu();
         this._setNotice("FOUNDRY CALIBRATED — SESSION ACTIVE");
@@ -107,6 +118,7 @@
     destroy() {
       this.engine.stop();
       this.viewport.detach();
+      this.input.detach();
       this.menu.destroy();
       window.removeEventListener("keydown", this._boundKeyDown);
       if (this._unsubscribeResize) {
@@ -182,7 +194,7 @@
         return;
       }
 
-      if (key === " " || key === "p" || key === "P") {
+      if (key === "p" || key === "P") {
         event.preventDefault();
         this.togglePause();
       } else if (key === "d" || key === "D") {
@@ -242,6 +254,11 @@
       this._dialAngle = (this._dialAngle + fixedDt * 0.16) % (Math.PI * 2);
       this._innerRingAngle = (this._innerRingAngle - fixedDt * 0.28) % (Math.PI * 2);
       this._caliperPulse = Math.sin(elapsed * 1.45);
+
+      if (this.state.is(GameStates.RUNNING)) {
+        this.player.updateFixed(fixedDt, this.input, this._platforms, WORLD.HEIGHT - 46);
+        this.input.endFrame();
+      }
     }
 
     _update(dt, elapsed) {
@@ -287,6 +304,12 @@
 
       this.renderer.registerLayer("magma", 50, (ctx, frame) => {
         this._drawMagmaTrough(ctx, frame);
+      });
+
+      this.renderer.registerLayer("player", 55, (ctx, frame) => {
+        if (!this.state.is(GameStates.MENU)) {
+          this.player.draw(ctx, frame.elapsedTime);
+        }
       });
 
       this.renderer.registerLayer("embers", 60, (ctx, frame) => {
@@ -401,8 +424,10 @@
       ctx.lineTo(w - 290, 148);
       ctx.stroke();
 
-      this.renderer.drawRivetedBeam(ctx, 0, h - 98, 286, 26, { rivetSpacing: 46 });
-      this.renderer.drawRivetedBeam(ctx, w - 286, h - 98, 286, 26, { rivetSpacing: 46 });
+      for (let i = 0; i < this._platforms.length; i += 1) {
+        const plat = this._platforms[i];
+        this.renderer.drawRivetedBeam(ctx, plat.x, plat.y, plat.width, plat.height, { rivetSpacing: 46 });
+      }
     }
 
     _drawCaliperInstrument(ctx) {
@@ -599,7 +624,7 @@
       ctx.textAlign = "center";
       ctx.font = '600 12px "Consolas", monospace';
       ctx.fillStyle = PALETTE.textMuted;
-      ctx.fillText("[P / SPACE] PAUSE   •   [D] TELEMETRY   •   [R] RESET   •   [ESC] MENU", cx, WORLD.HEIGHT - 96);
+      ctx.fillText("[A/D / ARROWS] MOVE   •   [SPACE] JUMP   •   [E] INTERACT   •   [P] PAUSE   •   [ESC] MENU", cx, WORLD.HEIGHT - 96);
 
       if (frame.paused) {
         this.renderer.drawPanel(
