@@ -549,18 +549,27 @@
         });
       }
 
-      // Exit Portal
+      // Final Volcanic Reactor Core
       const ep = this.exitPortal;
-      ctx.fillStyle = ep.unlocked ? "rgba(125, 226, 145, 0.22)" : "rgba(214, 54, 22, 0.16)";
+      const rcx = ep.x + ep.width * 0.5;
+      const rcy = ep.y + ep.height * 0.5;
+      ctx.fillStyle = ep.unlocked ? "rgba(125, 226, 145, 0.2)" : "rgba(214, 54, 22, 0.16)";
       ctx.strokeStyle = ep.unlocked ? PALETTE.statusOk : PALETTE.slagRed;
       ctx.lineWidth = 2.5;
       ctx.fillRect(ep.x, ep.y, ep.width, ep.height);
       ctx.strokeRect(ep.x, ep.y, ep.width, ep.height);
-      if (Math.hypot(px - (ep.x + ep.width * 0.5), py - (ep.y + ep.height * 0.5)) <= 72) {
+
+      // Reactor core ring
+      ctx.beginPath();
+      ctx.arc(rcx, rcy, 16 + Math.sin(elapsedTime * 4) * 2, 0, Math.PI * 2);
+      ctx.fillStyle = ep.unlocked ? PALETTE.statusOk : PALETTE.magmaBright;
+      ctx.fill();
+
+      if (Math.hypot(px - rcx, py - rcy) <= 72) {
         ctx.textAlign = "center";
         ctx.font = '700 11px "Consolas", monospace';
         ctx.fillStyle = ep.unlocked ? PALETTE.statusOk : PALETTE.slagRed;
-        ctx.fillText(ep.unlocked ? "[E] FINISH LEVEL 2" : "PORTAL LOCKED", ep.x + ep.width * 0.5, ep.y - 12);
+        ctx.fillText(ep.unlocked ? "[E] ACTIVATE REACTOR" : "REACTOR LOCKED", rcx, ep.y - 12);
       }
 
       // Calibration Stations

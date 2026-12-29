@@ -319,7 +319,11 @@
             this.state.transitionTo(GameStates.LEVEL_COMPLETE);
             if (this._completeSummary) {
               const acc = this.caliper.inspectedCount > 0 ? Math.round((this.caliper.correctCount / this.caliper.inspectedCount) * 100) : 100;
-              this._completeSummary.textContent = "THE BASALT FOUNDRY CLEARED • ACCURACY: " + acc + "%";
+              this._completeSummary.textContent =
+                this.level.name + " CLEARED • SCORE: " + this.score + " • ACCURACY: " + acc + "%";
+            }
+            if (this._btnNextLevel) {
+              this._btnNextLevel.hidden = this.level.id === 2;
             }
             if (this._completeOverlay) {
               this._completeOverlay.hidden = false;
