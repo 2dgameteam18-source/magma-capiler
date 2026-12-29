@@ -45,6 +45,7 @@
       this.currentIndex = 0;
       this.inspectedCount = 0;
       this.correctCount = 0;
+      this.mistakeCount = 0;
       this.lastFeedback = "";
     }
 
@@ -64,6 +65,7 @@
       this.currentIndex = 0;
       this.inspectedCount = 0;
       this.correctCount = 0;
+      this.mistakeCount = 0;
       this.lastFeedback = "";
       this.components = this.advancedMode
         ? [
@@ -181,6 +183,8 @@
       this.inspectedCount += 1;
       if (isCorrect) {
         this.correctCount += 1;
+      } else {
+        this.mistakeCount += 1;
       }
       this.lastFeedback =
         comp.name + ": " + comp.result + " (Actual " + comp.actual.toFixed(2) + " mm)";
@@ -322,15 +326,17 @@
       ctx.font = '700 13px "Consolas", monospace';
       ctx.fillStyle = PALETTE.textSecondary;
       ctx.fillText(
-        "INSPECTED: " + this.inspectedCount + " / " + this.components.length + "   •   ACCURACY: " + accuracy + "%",
+        "INSPECTED: " + this.inspectedCount + " / " + this.components.length + "   •   MISTAKES: " + this.mistakeCount + "   •   ACCURACY: " + accuracy + "%",
         WORLD.WIDTH * 0.5,
         182
       );
 
       if (comp) {
+        const minLim = (comp.target - comp.tolerance).toFixed(2);
+        const maxLim = (comp.target + comp.tolerance).toFixed(2);
         ctx.fillStyle = PALETTE.magmaCore;
         ctx.fillText(
-          "PART: " + comp.name + " (" + comp.id + ")   |   TARGET: " + comp.target.toFixed(2) + " ± " + comp.tolerance.toFixed(2) + " mm",
+          "PART: " + comp.name + " (" + comp.id + ")   |   TARGET: " + comp.target.toFixed(2) + " ± " + comp.tolerance.toFixed(2) + " mm  [" + minLim + "–" + maxLim + "]",
           WORLD.WIDTH * 0.5,
           202
         );
