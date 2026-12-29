@@ -96,8 +96,12 @@
       this._boundPointerUp = () => this.caliper.handlePointerUp();
 
       this._completeOverlay = document.getElementById("level-complete-overlay");
+      this._completeKicker = document.getElementById("complete-kicker");
+      this._completeTitle = document.getElementById("complete-title");
       this._completeSummary = document.getElementById("complete-summary");
+      this._completeAchievements = document.getElementById("complete-achievements");
       this._btnNextLevel = document.getElementById("btn-next-level");
+      this._btnPlayAgain = document.getElementById("btn-play-again");
       this._btnCompleteMenu = document.getElementById("btn-complete-menu");
       if (this._btnNextLevel) {
         this._btnNextLevel.addEventListener("click", () => {
@@ -105,6 +109,14 @@
             this._completeOverlay.hidden = true;
           }
           this.startLevel(2);
+        });
+      }
+      if (this._btnPlayAgain) {
+        this._btnPlayAgain.addEventListener("click", () => {
+          if (this._completeOverlay) {
+            this._completeOverlay.hidden = true;
+          }
+          this.startLevel(1);
         });
       }
       if (this._btnCompleteMenu) {
@@ -317,13 +329,38 @@
           if (this.level.tryEnterExitPortal(this.player)) {
             this.audio.playCheckpointActivate();
             this.state.transitionTo(GameStates.LEVEL_COMPLETE);
+            const isFinal = this.level.id === 2;
+            const acc = this.caliper.inspectedCount > 0 ? Math.round((this.caliper.correctCount / this.caliper.inspectedCount) * 100) : 100;
+            if (this._completeKicker) {
+              this._completeKicker.textContent = isFinal ? "MISSION ACCOMPLISHED" : "SECTOR CLEARED";
+            }
+            if (this._completeTitle) {
+              this._completeTitle.textContent = isFinal ? "VICTORY" : "LEVEL 1 COMPLETE";
+            }
             if (this._completeSummary) {
-              const acc = this.caliper.inspectedCount > 0 ? Math.round((this.caliper.correctCount / this.caliper.inspectedCount) * 100) : 100;
               this._completeSummary.textContent =
                 this.level.name + " CLEARED • SCORE: " + this.score + " • ACCURACY: " + acc + "%";
             }
+            if (this._completeAchievements) {
+              if (isFinal) {
+                const badges = ["REACTOR SAVIOR"];
+                if (acc === 100) {
+                  badges.push("PRECISION ENGINEER");
+                }
+                if (this.level.getTokenStats().collected >= this.level.getTokenStats().total) {
+                  badges.push("MASTER COLLECTOR");
+                }
+                this._completeAchievements.textContent = "ACHIEVEMENTS: " + badges.join(" • ");
+                this._completeAchievements.hidden = false;
+              } else {
+                this._completeAchievements.hidden = true;
+              }
+            }
             if (this._btnNextLevel) {
-              this._btnNextLevel.hidden = this.level.id === 2;
+              this._btnNextLevel.hidden = isFinal;
+            }
+            if (this._btnPlayAgain) {
+              this._btnPlayAgain.hidden = !isFinal;
             }
             if (this._completeOverlay) {
               this._completeOverlay.hidden = false;
