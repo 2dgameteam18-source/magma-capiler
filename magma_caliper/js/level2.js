@@ -70,8 +70,9 @@
 
       this.interactables = [
         { id: "REG-2A", kind: "regulator", x: 920, y: WORLD.HEIGHT - 265 - 42, width: 34, height: 42, active: false, step: 1, label: "PRESSURE REGULATOR" },
-        { id: "GEN-2A", kind: "generator", x: 1710, y: WORLD.HEIGHT - 305 - 52, width: 46, height: 52, active: false, step: 2, label: "POWER CORE" },
-        { id: "SW-2A", kind: "lock", x: 2710, y: WORLD.HEIGHT - 145 - 38, width: 26, height: 38, active: false, step: 3, label: "HYDRAULIC LOCK" }
+        { id: "GEAR-2A", kind: "gear", x: 1460, y: WORLD.HEIGHT - 260 - 42, width: 38, height: 42, active: false, step: 2, label: "ENGAGE SHAFT" },
+        { id: "GEN-2A", kind: "generator", x: 1710, y: WORLD.HEIGHT - 305 - 52, width: 46, height: 52, active: false, step: 3, label: "POWER CORE" },
+        { id: "SW-2A", kind: "lock", x: 2710, y: WORLD.HEIGHT - 145 - 38, width: 26, height: 38, active: false, step: 4, label: "HYDRAULIC LOCK" }
       ];
 
       this.doors = [
@@ -280,7 +281,7 @@
       }
     }
 
-    tryInteractNear(player, particles, audio) {
+    tryInteractNear(player, particles, audio, caliper) {
       const calibrated = this.tryCalibrateNear(player);
       if (calibrated) {
         if (audio) {
@@ -296,16 +297,23 @@
         const ox = obj.x + obj.width * 0.5;
         const oy = obj.y + obj.height * 0.5;
         if (Math.hypot(px - ox, py - oy) <= 74 && !obj.active) {
-          // Enforce sequential activation: REG-2A (1) -> GEN-2A (2) -> SW-2A (3)
           if (obj.step === 2) {
             const reg = this.interactables.find((x) => x.id === "REG-2A");
             if (reg && !reg.active) {
               return "LOCKED: ACTIVATE REG-2A FIRST";
             }
           } else if (obj.step === 3) {
+            const gear = this.interactables.find((x) => x.id === "GEAR-2A");
+            if (gear && !gear.active) {
+              return "SHAFT IDLE: ENGAGE GEAR-2A FIRST";
+            }
+          } else if (obj.step === 4) {
             const gen = this.interactables.find((x) => x.id === "GEN-2A");
             if (gen && !gen.active) {
               return "NO POWER: ACTIVATE GEN-2A FIRST";
+            }
+            if (caliper && caliper.inspectedCount < caliper.components.length) {
+              return "SORT ALL 5 CALIPER PARTS FIRST";
             }
           }
 

@@ -330,7 +330,7 @@
             this.caliper.open(nearStation);
             this._setNotice("CALIBRATION BENCH " + nearStation.id);
           } else {
-            const msg = this.level.tryInteractNear(this.player, this._particles, this.audio);
+            const msg = this.level.tryInteractNear(this.player, this._particles, this.audio, this.caliper);
             if (msg) {
               this._setNotice(msg);
             }
