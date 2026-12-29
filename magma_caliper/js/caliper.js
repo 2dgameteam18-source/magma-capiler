@@ -29,8 +29,23 @@
       this._pxPerMm = 6.2; // 100 mm = 620 px
       this._maxMm = 100;
 
-      this._lockBtn = { x: 460, y: 495, w: 160, h: 38 };
-      this._closeBtn = { x: 660, y: 495, w: 160, h: 38 };
+      this._lockBtn = { x: 320, y: 495, w: 140, h: 38 };
+      this._acceptBtn = { x: 480, y: 495, w: 150, h: 38 };
+      this._rejectBtn = { x: 650, y: 495, w: 150, h: 38 };
+      this._closeBtn = { x: 820, y: 495, w: 140, h: 38 };
+
+      // Phase 10: Five measurable industrial components
+      this.components = [
+        { id: "PIN-01", name: "PIN", target: 24.5, tolerance: 0.15, actual: 24.55, result: null },
+        { id: "GEAR-02", name: "GEAR", target: 42.0, tolerance: 0.2, actual: 42.45, result: null },
+        { id: "BUSH-03", name: "BUSHING", target: 18.25, tolerance: 0.1, actual: 18.2, result: null },
+        { id: "COLLAR-04", name: "COLLAR", target: 35.8, tolerance: 0.15, actual: 36.15, result: null },
+        { id: "FLANGE-05", name: "FLANGE", target: 60.0, tolerance: 0.25, actual: 60.1, result: null }
+      ];
+      this.currentIndex = 0;
+      this.inspectedCount = 0;
+      this.correctCount = 0;
+      this.lastFeedback = "";
     }
 
     open(station) {
@@ -92,6 +107,14 @@
         this.toggleLock();
         return;
       }
+      if (this._hitRect(pt, this._acceptBtn)) {
+        this.sortCurrentComponent("accept");
+        return;
+      }
+      if (this._hitRect(pt, this._rejectBtn)) {
+        this.sortCurrentComponent("reject");
+        return;
+      }
       if (this._hitRect(pt, this._closeBtn)) {
         this.close();
         return;
@@ -112,6 +135,25 @@
 
     handlePointerUp() {
       this._dragging = false;
+    }
+
+    sortCurrentComponent(choice) {
+      if (this.currentIndex >= this.components.length) {
+        return;
+      }
+      const comp = this.components[this.currentIndex];
+      const withinSpec = Math.abs(comp.actual - comp.target) <= comp.tolerance;
+      const isCorrect =
+        (choice === "accept" && withinSpec) || (choice === "reject" && !withinSpec);
+      comp.result = isCorrect ? "CORRECT" : "MISCLASSIFIED";
+      this.inspectedCount += 1;
+      if (isCorrect) {
+        this.correctCount += 1;
+      }
+      this.lastFeedback =
+        comp.name + ": " + comp.result + " (Actual " + comp.actual.toFixed(2) + " mm)";
+      this.currentIndex += 1;
+      this.locked = false;
     }
 
     _setFromWorldX(worldX) {
@@ -234,8 +276,54 @@
         252
       );
 
-      // Lock & Close buttons
+      // Component under inspection + Progress & Accuracy
+      const comp =
+        this.currentIndex < this.components.length
+          ? this.components[this.currentIndex]
+          : null;
+      const accuracy =
+        this.inspectedCount > 0
+          ? Math.round((this.correctCount / this.inspectedCount) * 100)
+          : 100;
+
+      ctx.textAlign = "center";
+      ctx.font = '700 13px "Consolas", monospace';
+      ctx.fillStyle = PALETTE.textSecondary;
+      ctx.fillText(
+        "INSPECTED: " + this.inspectedCount + " / " + this.components.length + "   •   ACCURACY: " + accuracy + "%",
+        WORLD.WIDTH * 0.5,
+        182
+      );
+
+      if (comp) {
+        ctx.fillStyle = PALETTE.magmaCore;
+        ctx.fillText(
+          "PART: " + comp.name + " (" + comp.id + ")   |   TARGET: " + comp.target.toFixed(2) + " ± " + comp.tolerance.toFixed(2) + " mm",
+          WORLD.WIDTH * 0.5,
+          202
+        );
+        // Draw component between jaws at its actual millimeter width
+        const partW = comp.actual * this._pxPerMm;
+        ctx.fillStyle = "rgba(223, 168, 85, 0.28)";
+        ctx.strokeStyle = PALETTE.brassBright;
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(this._scaleX0, beamY + 56, partW, 28);
+        ctx.strokeRect(this._scaleX0, beamY + 56, partW, 28);
+      } else {
+        ctx.fillStyle = PALETTE.statusOk;
+        ctx.fillText("ALL 5 COMPONENTS INSPECTED!", WORLD.WIDTH * 0.5, 202);
+      }
+
+      if (this.lastFeedback) {
+        ctx.font = '600 12px "Consolas", monospace';
+        ctx.fillStyle = PALETTE.brassBright;
+        ctx.fillText(this.lastFeedback, WORLD.WIDTH * 0.5, 446);
+      }
+
+      // Lock, Accept, Reject & Close buttons
       this._drawBtn(ctx, this._lockBtn, this.locked ? "UNLOCK [L]" : "LOCK [L]", this.locked);
+      this._drawBtn(ctx, this._acceptBtn, "ACCEPT BIN", false);
+      this._drawBtn(ctx, this._rejectBtn, "REJECT BIN", false);
       this._drawBtn(ctx, this._closeBtn, "CLOSE [ESC]", false);
 
       ctx.font = '600 12px "Consolas", monospace';
