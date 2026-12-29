@@ -715,7 +715,8 @@
       const obj = this.level.getObjectives(this.caliper);
       const ox = WORLD.WIDTH - 246;
       const oy = 56;
-      this.renderer.drawPanel(ctx, ox, oy, 224, 84, 5, PALETTE.telemetryBg, PALETTE.telemetryBorder);
+      const oh = 36 + obj.items.length * 16;
+      this.renderer.drawPanel(ctx, ox, oy, 224, oh, 5, PALETTE.telemetryBg, PALETTE.telemetryBorder);
       ctx.textAlign = "left";
       ctx.font = '700 11px "Consolas", monospace';
       ctx.fillStyle = PALETTE.brassBright;

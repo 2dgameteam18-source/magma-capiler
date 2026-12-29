@@ -221,17 +221,20 @@
     }
 
     getObjectives(caliper) {
-      const tok = this.getTokenStats();
-      const tokensDone = tok.collected >= 5;
-      const machineryDone = Boolean(this.doors[0] && this.doors[0].open);
+      const regDone = Boolean(this.interactables.find((x) => x.id === "REG-2A" && x.active));
+      const gearDone = Boolean(this.interactables.find((x) => x.id === "GEAR-2A" && x.active));
+      const genDone = Boolean(this.interactables.find((x) => x.id === "GEN-2A" && x.active));
       const inspectionDone = Boolean(caliper && caliper.inspectedCount >= caliper.components.length);
-      const allComplete = tokensDone && machineryDone && inspectionDone;
+      const doorDone = Boolean(this.doors[0] && this.doors[0].open);
+      const allComplete = regDone && gearDone && genDone && inspectionDone && doorDone;
       this.exitPortal.unlocked = allComplete;
       return {
         items: [
-          { label: "COLLECT TOKENS (" + tok.collected + "/5)", done: tokensDone },
-          { label: "UNLOCK DOOR-02", done: machineryDone },
-          { label: "SORT 5 PARTS (" + (caliper ? caliper.inspectedCount : 0) + "/5)", done: inspectionDone }
+          { label: "REGULATE PRESSURE", done: regDone },
+          { label: "ALIGN GEARS (GEAR-2A)", done: gearDone },
+          { label: "RESTORE POWER (GEN-2A)", done: genDone },
+          { label: "SORT 5 PARTS (" + (caliper ? caliper.inspectedCount : 0) + "/5)", done: inspectionDone },
+          { label: "UNLOCK DOOR-02", done: doorDone }
         ],
         allComplete
       };
