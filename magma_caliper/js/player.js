@@ -136,7 +136,7 @@
       this.state = PlayerStates.DAMAGED;
     }
 
-    updateFixed(dt, input, platforms, hazardY, worldWidth) {
+    updateFixed(dt, input, platforms, hazardY, worldWidth, doors) {
       const maxWorldW = typeof worldWidth === "number" ? worldWidth : WORLD.WIDTH;
       this.animTime += dt;
 
@@ -199,6 +199,23 @@
       // Integrate X & prevent horizontal clipping
       this.x += this.vx * dt;
       this.x = clamp(this.x, 12, maxWorldW - this.width - 12);
+      if (doors) {
+        for (let i = 0; i < doors.length; i += 1) {
+          const d = doors[i];
+          if (d.openProgress >= 0.85) {
+            continue;
+          }
+          if (this.x + this.width > d.x && this.x < d.x + d.width && this.y + this.height > d.y) {
+            if (this.vx > 0) {
+              this.x = d.x - this.width;
+              this.vx = 0;
+            } else if (this.vx < 0) {
+              this.x = d.x + d.width;
+              this.vx = 0;
+            }
+          }
+        }
+      }
       for (let i = 0; i < platforms.length; i += 1) {
         const p = platforms[i];
         if (p.type === "temporary" && p.collapsed) {

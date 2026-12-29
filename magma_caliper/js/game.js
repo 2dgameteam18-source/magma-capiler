@@ -265,27 +265,13 @@
         this.level.updateFixed(fixedDt, elapsed);
         this.level.updateHazards(fixedDt, elapsed, this.player);
         if (this.input.wasAnyJustPressed(["KeyE"])) {
-          const calibrated = this.level.tryCalibrateNear(this.player);
-          if (calibrated) {
-            this.audio.playCheckpointActivate();
-            this._setNotice("CHECKPOINT " + calibrated.id + " ACTIVATED");
-            for (let p = 0; p < 18; p += 1) {
-              const ang = (p / 18) * Math.PI * 2;
-              this._particles.push({
-                x: calibrated.x + calibrated.width * 0.5,
-                y: calibrated.y + 16,
-                vx: Math.cos(ang) * (70 + Math.random() * 90),
-                vy: Math.sin(ang) * (70 + Math.random() * 90),
-                life: 0.55,
-                maxLife: 0.55,
-                color: PALETTE.statusOk,
-                radius: 3
-              });
-            }
+          const msg = this.level.tryInteractNear(this.player, this._particles, this.audio);
+          if (msg) {
+            this._setNotice(msg);
           }
         }
         this.level.collectTokensNear(this.player, this._particles, this.audio);
-        this.player.updateFixed(fixedDt, this.input, this.level.platforms, this.level.hazardY, this.level.width);
+        this.player.updateFixed(fixedDt, this.input, this.level.platforms, this.level.hazardY, this.level.width, this.level.doors);
         const targetCamX = Utils.clamp(
           this.player.x - WORLD.WIDTH * 0.38,
           0,

@@ -114,6 +114,18 @@
         { x: 2340, y: WORLD.HEIGHT - 255, collected: false },
         { x: 2880, y: WORLD.HEIGHT - 185, collected: false }
       ];
+
+      // Phase 8: Interactive Switches, Levers, Pressure Valves, Generators & Doors
+      this.interactables = [
+        { id: "LV-01", kind: "lever", x: 350, y: WORLD.HEIGHT - 120 - 38, width: 28, height: 38, active: false, label: "ACTIVATE LIFT" },
+        { id: "PV-01", kind: "valve", x: 1020, y: WORLD.HEIGHT - 250 - 36, width: 32, height: 36, active: false, label: "VENT STEAM" },
+        { id: "GEN-01", kind: "generator", x: 2100, y: WORLD.HEIGHT - 295 - 52, width: 46, height: 52, active: false, label: "POWER DOOR" },
+        { id: "SW-01", kind: "switch", x: 2560, y: WORLD.HEIGHT - 140 - 38, width: 26, height: 38, active: false, label: "OPEN DOOR" }
+      ];
+
+      this.doors = [
+        { id: "DOOR-01", x: 2650, y: WORLD.HEIGHT - 140 - 110, width: 24, height: 110, open: false, openProgress: 0 }
+      ];
     }
 
     resetPlatforms() {
@@ -137,6 +149,16 @@
     }
 
     updateFixed(dt, elapsedTime) {
+      if (this.doors) {
+        for (let i = 0; i < this.doors.length; i += 1) {
+          const d = this.doors[i];
+          if (d.open && d.openProgress < 1) {
+            d.openProgress = Math.min(1, d.openProgress + dt * 1.8);
+          } else if (!d.open && d.openProgress > 0) {
+            d.openProgress = Math.max(0, d.openProgress - dt * 1.8);
+          }
+        }
+      }
       for (let i = 0; i < this.platforms.length; i += 1) {
         const p = this.platforms[i];
         if (p.type === "moving") {
@@ -208,6 +230,56 @@
           }
         }
       }
+    }
+
+    tryInteractNear(player, particles, audio) {
+      const calibrated = this.tryCalibrateNear(player);
+      if (calibrated) {
+        if (audio) {
+          audio.playCheckpointActivate();
+        }
+        return "CHECKPOINT " + calibrated.id + " ACTIVATED";
+      }
+
+      const px = player.x + player.width * 0.5;
+      const py = player.y + player.height * 0.5;
+      for (let i = 0; i < this.interactables.length; i += 1) {
+        const obj = this.interactables[i];
+        const ox = obj.x + obj.width * 0.5;
+        const oy = obj.y + obj.height * 0.5;
+        if (Math.hypot(px - ox, py - oy) <= 74 && !obj.active) {
+          obj.active = true;
+          if (audio) {
+            audio.playCheckpointActivate();
+          }
+          if (particles) {
+            for (let p = 0; p < 12; p += 1) {
+              const ang = (p / 12) * Math.PI * 2;
+              particles.push({
+                x: ox,
+                y: oy,
+                vx: Math.cos(ang) * 85,
+                vy: Math.sin(ang) * 85,
+                life: 0.45,
+                maxLife: 0.45,
+                color: PALETTE.brassBright,
+                radius: 2.5
+              });
+            }
+          }
+
+          if (obj.id === "GEN-01" || obj.id === "SW-01") {
+            const gen = this.interactables.find((x) => x.id === "GEN-01");
+            const sw = this.interactables.find((x) => x.id === "SW-01");
+            if (gen && sw && gen.active && sw.active && this.doors[0]) {
+              this.doors[0].open = true;
+              return "DOOR-01 UNLOCKED";
+            }
+          }
+          return obj.id + ": " + obj.label;
+        }
+      }
+      return null;
     }
 
     tryCalibrateNear(player) {
@@ -492,6 +564,44 @@
           ctx.fillRect(m.x, m.y, 26, m.height);
           ctx.fillStyle = PALETTE.brassDark;
           ctx.fillRect(m.x - 4, m.y + 12, 34, 10);
+        }
+      }
+
+      // Phase 8: Interactables & Industrial Doors
+      if (this.interactables) {
+        for (let i = 0; i < this.interactables.length; i += 1) {
+          const obj = this.interactables[i];
+          ctx.fillStyle = "#2b221e";
+          ctx.strokeStyle = obj.active ? PALETTE.statusOk : PALETTE.brassBright;
+          ctx.lineWidth = 1.6;
+          ctx.fillRect(obj.x, obj.y, obj.width, obj.height);
+          ctx.strokeRect(obj.x, obj.y, obj.width, obj.height);
+
+          ctx.fillStyle = obj.active ? PALETTE.statusOk : PALETTE.magmaBright;
+          ctx.beginPath();
+          ctx.arc(obj.x + obj.width * 0.5, obj.y + 12, 5, 0, Math.PI * 2);
+          ctx.fill();
+
+          const dist = Math.hypot(px - (obj.x + obj.width * 0.5), py - (obj.y + obj.height * 0.5));
+          if (dist <= 74 && !obj.active) {
+            ctx.textAlign = "center";
+            ctx.font = '700 11px "Consolas", monospace';
+            ctx.fillStyle = PALETTE.magmaCore;
+            ctx.fillText("[E] " + obj.label, obj.x + obj.width * 0.5, obj.y - 12);
+          }
+        }
+      }
+
+      if (this.doors) {
+        for (let i = 0; i < this.doors.length; i += 1) {
+          const d = this.doors[i];
+          const liftY = d.openProgress * (d.height - 14);
+          renderer.drawRivetedBeam(ctx, d.x, d.y - liftY, d.width, d.height, {
+            fillTop: "#362a25",
+            fillBottom: "#1b1412",
+            edge: d.open ? PALETTE.statusOk : PALETTE.slagRed,
+            rivetSpacing: 28
+          });
         }
       }
 
