@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="MAGMA CALIPER — 2D Volcanic Industrial Platformer" />
+  <title>MAGMA CALIPER</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <main id="app-root" class="app-root" aria-label="MAGMA CALIPER Game Viewport">
+    <div id="canvas-shell" class="canvas-shell">
+      <canvas id="game-canvas" class="game-canvas" role="img" aria-label="MAGMA CALIPER volcanic industrial foundry canvas">
+        Your browser does not support HTML5 Canvas. Please use a modern browser to run MAGMA CALIPER.
+      </canvas>
+
+      <!-- In-game minimal HUD return button -->
+      <div id="hud-controls" class="hud-controls" hidden>
+        <button id="btn-return-menu" class="hud-btn" type="button" title="Return to Main Menu (Esc)">
+          MENU <span class="hud-key">[ESC]</span>
+        </button>
+      </div>
+
+      <!-- Phase 2: Volcanic Industrial Main Menu & Sub-Panels -->
+      <div id="menu-overlay" class="menu-overlay" role="dialog" aria-label="MAGMA CALIPER Main Menu">
+        <!-- Main Menu View -->
+        <section id="panel-main" class="menu-panel menu-panel--main" aria-labelledby="main-title">
+          <div class="metal-rivets" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+
+          <header class="menu-header">
+            <p class="menu-kicker">VOLCANIC INDUSTRIAL PLATFORMER</p>
+            <h1 id="main-title" class="menu-title">MAGMA CALIPER</h1>
+            <div class="menu-divider" aria-hidden="true"></div>
+            <p class="menu-subtitle">CALIBRATE THE FOUNDRY &bull; SURVIVE THE CRUCIBLE</p>
+          </header>
+
+          <nav class="menu-nav" aria-label="Main Navigation">
+            <button id="btn-play" class="metal-btn metal-btn--primary" type="button">
+              <span class="btn-led" aria-hidden="true"></span>
+              <span class="btn-label">PLAY</span>
+            </button>
+            <button id="btn-instructions" class="metal-btn" type="button">
+              <span class="btn-led" aria-hidden="true"></span>
+              <span class="btn-label">INSTRUCTIONS</span>
+            </button>
+            <button id="btn-settings" class="metal-btn" type="button">
+              <span class="btn-led" aria-hidden="true"></span>
+              <span class="btn-label">SETTINGS</span>
+            </button>
+            <button id="btn-credits" class="metal-btn" type="button">
+              <span class="btn-led" aria-hidden="true"></span>
+              <span class="btn-label">CREDITS</span>
+            </button>
+          </nav>
+
+          <footer class="menu-footer">
+            <span>PHASE 02 &bull; FOUNDRY INTERFACE</span>
+            <span>L-01 &amp; L-02</span>
+          </footer>
+        </section>
+
+        <!-- Instructions Sub-Panel -->
+        <section id="panel-instructions" class="menu-panel menu-panel--sub" hidden aria-labelledby="instructions-title">
+          <div class="metal-rivets" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <header class="sub-header">
+            <p class="menu-kicker">OPERATOR MANUAL</p>
+            <h2 id="instructions-title" class="sub-title">INSTRUCTIONS</h2>
+          </header>
+
+          <div class="sub-body">
+            <div class="info-block">
+              <h3>MISSION DIRECTIVE</h3>
+              <p>Navigate the molten industrial sectors, calibrate thermal pressure valves, and survive the volcanic hazards across two sectors:</p>
+              <ul class="sector-list">
+                <li><strong>L-01:</strong> THE BASALT FOUNDRY</li>
+                <li><strong>L-02:</strong> THE INFERNAL CALIBRATION COMPLEX</li>
+              </ul>
+            </div>
+
+            <div class="info-block">
+              <h3>SYSTEM CONTROLS</h3>
+              <div class="key-grid">
+                <div class="key-row"><kbd>P</kbd> / <kbd>SPACE</kbd><span>Pause / Resume Simulation</span></div>
+                <div class="key-row"><kbd>D</kbd><span>Toggle Engine Telemetry</span></div>
+                <div class="key-row"><kbd>R</kbd><span>Reset Clock &amp; Embers</span></div>
+                <div class="key-row"><kbd>ESC</kbd><span>Return to Main Menu</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sub-actions">
+            <button class="metal-btn metal-btn--back" data-back="main" type="button">
+              <span class="btn-led" aria-hidden="true"></span>
+              <span class="btn-label">BACK TO MENU</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Settings Sub-Panel -->
+        <section id="panel-settings" class="menu-panel menu-panel--sub" hidden aria-labelledby="settings-title">
+          <div class="metal-rivets" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <header class="sub-header">
+            <p class="menu-kicker">CALIBRATION</p>
+            <h2 id="settings-title" class="sub-title">SETTINGS</h2>
+          </header>
+
+          <div class="sub-body">
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="setting-telemetry">ENGINE TELEMETRY HUD</label>
+                <span class="setting-desc">Display FPS, delta time, and DPR buffer metrics</span>
+              </div>
+              <button id="setting-telemetry" class="toggle-btn" type="button" role="switch" aria-checked="true">ON</button>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="setting-embers">HIGH-DENSITY EMBERS</label>
+                <span class="setting-desc">Full volcanic spark particle count</span>
+              </div>
+              <button id="setting-embers" class="toggle-btn" type="button" role="switch" aria-checked="true">ON</button>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="setting-volume">MASTER AUDIO LEVEL</label>
+                <span class="setting-desc">Prepared for upcoming foundry soundscape</span>
+              </div>
+              <div class="range-wrap">
+                <input id="setting-volume" class="metal-range" type="range" min="0" max="100" value="80" />
+                <span id="setting-volume-val" class="range-val">80%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sub-actions">
+            <button id="btn-settings-reset" class="metal-btn" type="button">
+              <span class="btn-led" aria-hidden="true"></span>
+              <span class="btn-label">RESET DEFAULTS</span>
+            </button>
+            <button class="metal-btn metal-btn--back" data-back="main" type="button">
+              <span class="btn-led" aria-hidden="true"></span>
+              <span class="btn-label">BACK TO MENU</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Credits Sub-Panel -->
+        <section id="panel-credits" class="menu-panel menu-panel--sub" hidden aria-labelledby="credits-title">
+          <div class="metal-rivets" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <header class="sub-header">
+            <p class="menu-kicker">FOUNDRY ARCHIVE</p>
+            <h2 id="credits-title" class="sub-title">CREDITS</h2>
+          </header>
+
+          <div class="sub-body">
+            <div class="credits-grid">
+              <div class="credit-item">
+                <span class="credit-role">PROJECT</span>
+                <span class="credit-name">MAGMA CALIPER</span>
+              </div>
+              <div class="credit-item">
+                <span class="credit-role">TECHNOLOGY</span>
+                <span class="credit-name">HTML5 &bull; CSS3 &bull; VANILLA JS &bull; CANVAS 2D</span>
+              </div>
+              <div class="credit-item">
+                <span class="credit-role">ARCHITECTURE</span>
+                <span class="credit-name">MODULAR ENGINE &amp; LAYERED RENDERER</span>
+              </div>
+              <div class="credit-item">
+                <span class="credit-role">ASSETS</span>
+                <span class="credit-name">100% PROCEDURAL FOUNDRY GRAPHICS</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sub-actions">
+            <button class="metal-btn metal-btn--back" data-back="main" type="button">
+              <span class="btn-led" aria-hidden="true"></span>
+              <span class="btn-label">BACK TO MENU</span>
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section id="error-overlay" class="overlay error-overlay" hidden role="alert" aria-live="assertive">
+      <div class="overlay-card">
+        <p class="overlay-kicker">SYSTEM FAULT</p>
+        <h1 class="overlay-title">MAGMA CALIPER</h1>
+        <p id="error-message" class="overlay-message">An unexpected rendering error occurred.</p>
+        <button id="error-reload-btn" class="overlay-btn" type="button">REINITIALIZE</button>
+      </div>
+    </section>
+
+    <noscript>
+      <div class="overlay">
+        <div class="overlay-card">
+          <p class="overlay-kicker">JAVASCRIPT REQUIRED</p>
+          <h1 class="overlay-title">MAGMA CALIPER</h1>
+          <p class="overlay-message">Please enable JavaScript to launch the volcanic foundry engine.</p>
+        </div>
+      </div>
+    </noscript>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/events.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/viewport.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/menu.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
+
