@@ -57,6 +57,7 @@
       this.caliper = new VernierCaliperUI(this.viewport);
       this.player = new Player(this.level.spawn.x, this.level.spawn.y);
       this.cameraX = 0;
+      this.score = 0;
       this._particles = [];
 
       this.menu = new MenuManager({
@@ -142,6 +143,7 @@
         this.level.resetPlatforms();
         this.caliper.reset(this.level.id === 2);
         this._particles = [];
+        this.score = 0;
         this.player.reset(this.level.spawn.x, this.level.spawn.y);
         this.cameraX = 0;
         this.state.transitionTo(GameStates.RUNNING, { reason: "play" });
@@ -336,7 +338,10 @@
             }
           }
         }
-        this.level.collectTokensNear(this.player, this._particles, this.audio);
+        const gained = this.level.collectTokensNear(this.player, this._particles, this.audio);
+        if (typeof gained === "number" && gained > 0) {
+          this.score += gained;
+        }
         this.player.updateFixed(fixedDt, this.input, this.level.platforms, this.level.hazardY, this.level.width, this.level.doors);
         const targetCamX = Utils.clamp(
           this.player.x - WORLD.WIDTH * 0.38,
@@ -699,12 +704,12 @@
       ctx.lineWidth = 1;
       ctx.strokeRect(hpX, hpY, hpW, hpH);
 
-      // Token Counter HUD
+      // Token & Score HUD
       const tokStats = this.level.getTokenStats();
       ctx.textAlign = "left";
       ctx.font = '700 13px "Consolas", monospace';
       ctx.fillStyle = PALETTE.magmaCore;
-      ctx.fillText("TOKENS: " + tokStats.collected + " / " + tokStats.total, hpX + hpW + 18, hpY + 8);
+      ctx.fillText("TOKENS: " + tokStats.collected + " / " + tokStats.total + "   •   SCORE: " + this.score, hpX + hpW + 18, hpY + 8);
 
       // Objectives HUD (top-right below MENU button)
       const obj = this.level.getObjectives(this.caliper);

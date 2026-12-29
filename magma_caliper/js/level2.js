@@ -88,14 +88,14 @@
       };
 
       this.tokens = [
-        { x: 250, y: WORLD.HEIGHT - 175, collected: false },
-        { x: 540, y: WORLD.HEIGHT - 250, collected: false },
-        { x: 850, y: WORLD.HEIGHT - 310, collected: false },
-        { x: 1220, y: WORLD.HEIGHT - 255, collected: false },
-        { x: 1480, y: WORLD.HEIGHT - 310, collected: false },
-        { x: 1790, y: WORLD.HEIGHT - 350, collected: false },
-        { x: 2440, y: WORLD.HEIGHT - 235, collected: false },
-        { x: 3040, y: WORLD.HEIGHT - 190, collected: false }
+        { x: 250, y: WORLD.HEIGHT - 175, kind: "token", points: 100, collected: false },
+        { x: 540, y: WORLD.HEIGHT - 250, kind: "fragment", points: 250, collected: false },
+        { x: 850, y: WORLD.HEIGHT - 310, kind: "token", points: 100, collected: false },
+        { x: 1220, y: WORLD.HEIGHT - 255, kind: "fragment", points: 250, collected: false },
+        { x: 1480, y: WORLD.HEIGHT - 310, kind: "core", points: 500, collected: false },
+        { x: 1790, y: WORLD.HEIGHT - 350, kind: "token", points: 100, collected: false },
+        { x: 2440, y: WORLD.HEIGHT - 235, kind: "fragment", points: 250, collected: false },
+        { x: 3040, y: WORLD.HEIGHT - 190, kind: "core", points: 500, collected: false }
       ];
 
       this.steamVents = [
@@ -251,6 +251,7 @@
     collectTokensNear(player, particles, audio) {
       const pcx = player.x + player.width * 0.5;
       const pcy = player.y + player.height * 0.5;
+      let gained = 0;
       for (let i = 0; i < this.tokens.length; i += 1) {
         const tok = this.tokens[i];
         if (tok.collected) {
@@ -258,6 +259,7 @@
         }
         if (Math.hypot(pcx - tok.x, pcy - tok.y) <= 34) {
           tok.collected = true;
+          gained += tok.points || 100;
           if (audio) {
             audio.playTokenCollect();
           }
@@ -272,13 +274,14 @@
                 vy: Math.sin(ang) * spd,
                 life: 0.45,
                 maxLife: 0.45,
-                color: p % 2 === 0 ? PALETTE.magmaCore : PALETTE.magmaBright,
+                color: tok.kind === "core" ? "#7df9ff" : tok.kind === "fragment" ? PALETTE.magmaBright : PALETTE.magmaCore,
                 radius: 2.5 + Math.random() * 2
               });
             }
           }
         }
       }
+      return gained;
     }
 
     tryInteractNear(player, particles, audio, caliper) {
@@ -577,22 +580,26 @@
         }
       }
 
-      // Tokens
+      // Collectibles (Energy Tokens, Power Fragments, Calibration Cores)
       for (let i = 0; i < this.tokens.length; i += 1) {
         const tok = this.tokens[i];
         if (tok.collected) {
           continue;
         }
         const ty = tok.y + Math.sin(elapsedTime * 4 + i) * 5;
-        ctx.fillStyle = PALETTE.magmaCore;
+        ctx.fillStyle = tok.kind === "core" ? "#7df9ff" : tok.kind === "fragment" ? PALETTE.magmaBright : PALETTE.magmaCore;
         ctx.strokeStyle = PALETTE.brassBright;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(tok.x, ty - 10);
-        ctx.lineTo(tok.x + 8, ty);
-        ctx.lineTo(tok.x, ty + 10);
-        ctx.lineTo(tok.x - 8, ty);
-        ctx.closePath();
+        if (tok.kind === "core") {
+          ctx.arc(tok.x, ty, 10, 0, Math.PI * 2);
+        } else {
+          ctx.moveTo(tok.x, ty - 10);
+          ctx.lineTo(tok.x + 8, ty);
+          ctx.lineTo(tok.x, ty + 10);
+          ctx.lineTo(tok.x - 8, ty);
+          ctx.closePath();
+        }
         ctx.fill();
         ctx.stroke();
       }
