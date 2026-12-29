@@ -187,10 +187,15 @@
         this._interactTimer = 0;
       }
 
-      // Carry player with moving platform
-      if (this.onGround && this._standingPlatform && this._standingPlatform.type === "moving") {
-        this.x += this._standingPlatform.dx || 0;
-        this.y += this._standingPlatform.dy || 0;
+      // Carry player with moving / lift / rotating / conveyor platforms
+      if (this.onGround && this._standingPlatform) {
+        const sp = this._standingPlatform;
+        if (sp.type === "moving" || sp.type === "lift" || sp.type === "rotating") {
+          this.x += sp.dx || 0;
+          this.y += sp.dy || 0;
+        } else if (sp.type === "conveyor") {
+          this.x += (sp.conveyorSpeed || 0) * dt;
+        }
       }
 
       // Gravity

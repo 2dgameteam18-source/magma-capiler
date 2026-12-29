@@ -34,17 +34,17 @@
           duration: 1.05, respawnDelay: 2.2, triggered: false, timer: 0, collapsed: false, respawnTimer: 0
         },
         {
-          x: 1380, y: WORLD.HEIGHT - 260, width: 200, height: 22, type: "moving",
+          x: 1380, y: WORLD.HEIGHT - 260, width: 200, height: 22, type: "lift",
           baseX: 1380, baseY: WORLD.HEIGHT - 260, moveAxis: "y", range: 55, speed: 1.9, phase: 0.8, dx: 0, dy: 0
         },
-        { x: 1680, y: WORLD.HEIGHT - 305, width: 320, height: 24, type: "static" },
+        { x: 1680, y: WORLD.HEIGHT - 305, width: 320, height: 24, type: "conveyor", conveyorSpeed: 85 },
         {
           x: 2090, y: WORLD.HEIGHT - 235, width: 170, height: 22, type: "temporary",
           duration: 1.05, respawnDelay: 2.2, triggered: false, timer: 0, collapsed: false, respawnTimer: 0
         },
         {
-          x: 2340, y: WORLD.HEIGHT - 190, width: 210, height: 24, type: "moving",
-          baseX: 2340, baseY: WORLD.HEIGHT - 190, moveAxis: "x", range: 85, speed: 1.7, phase: 0.3, dx: 0, dy: 0
+          x: 2340, y: WORLD.HEIGHT - 190, width: 150, height: 22, type: "rotating",
+          pivotX: 2415, pivotY: WORLD.HEIGHT - 230, orbitRadius: 52, speed: 1.4, phase: 0, dx: 0, dy: 0
         },
         { x: 2660, y: WORLD.HEIGHT - 145, width: 740, height: 28, type: "static" }
       ];
@@ -161,12 +161,20 @@
       }
       for (let i = 0; i < this.platforms.length; i += 1) {
         const p = this.platforms[i];
-        if (p.type === "moving") {
+        if (p.type === "moving" || p.type === "lift") {
           const prevX = p.x;
           const prevY = p.y;
           const offset = Math.sin(elapsedTime * p.speed + p.phase) * p.range;
           p.x = p.moveAxis === "x" ? p.baseX + offset : p.baseX;
           p.y = p.moveAxis === "y" ? p.baseY + offset : p.baseY;
+          p.dx = p.x - prevX;
+          p.dy = p.y - prevY;
+        } else if (p.type === "rotating") {
+          const prevX = p.x;
+          const prevY = p.y;
+          const ang = elapsedTime * p.speed + p.phase;
+          p.x = p.pivotX + Math.cos(ang) * p.orbitRadius - p.width * 0.5;
+          p.y = p.pivotY + Math.sin(ang) * p.orbitRadius - p.height * 0.5;
           p.dx = p.x - prevX;
           p.dy = p.y - prevY;
         } else if (p.type === "temporary") {
@@ -547,10 +555,29 @@
           continue;
         }
         const shakeX = plat.type === "temporary" && plat.triggered ? Math.sin(elapsedTime * 55) * 2.5 : 0;
+        if (plat.type === "rotating") {
+          ctx.strokeStyle = PALETTE.brassDark;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(plat.pivotX, plat.pivotY);
+          ctx.lineTo(plat.x + plat.width * 0.5, plat.y + plat.height * 0.5);
+          ctx.stroke();
+        }
         renderer.drawRivetedBeam(ctx, plat.x + shakeX, plat.y, plat.width, plat.height, {
           rivetSpacing: 46,
-          edge: plat.type === "moving" ? PALETTE.brassBright : PALETTE.ironEdge
+          edge: plat.type === "moving" || plat.type === "lift" || plat.type === "rotating"
+            ? PALETTE.brassBright
+            : plat.type === "conveyor"
+              ? PALETTE.magmaBright
+              : PALETTE.ironEdge
         });
+        if (plat.type === "conveyor") {
+          const shift = (elapsedTime * (plat.conveyorSpeed || 60)) % 24;
+          ctx.fillStyle = PALETTE.magmaBright;
+          for (let cx = plat.x + 8 + shift; cx < plat.x + plat.width - 8; cx += 24) {
+            ctx.fillRect(cx, plat.y + 4, 6, 4);
+          }
+        }
       }
 
       ctx.restore();
