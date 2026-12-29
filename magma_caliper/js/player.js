@@ -37,6 +37,7 @@
       this.facing = 1; // 1 = right, -1 = left
 
       this.onGround = false;
+      this._standingPlatform = null;
       this.state = PlayerStates.IDLE;
       this.animTime = 0;
 
@@ -62,6 +63,7 @@
       this.vy = 0;
       this.facing = 1;
       this.onGround = false;
+      this._standingPlatform = null;
       this.state = PlayerStates.IDLE;
       this.animTime = 0;
       this._landingTimer = 0;
@@ -138,32 +140,70 @@
         this._interactTimer = 0;
       }
 
+      // Carry player with moving platform
+      if (this.onGround && this._standingPlatform && this._standingPlatform.type === "moving") {
+        this.x += this._standingPlatform.dx || 0;
+        this.y += this._standingPlatform.dy || 0;
+      }
+
       // Gravity
       this.vy = Math.min(this.maxFallSpeed, this.vy + this.gravity * dt);
 
-      // Integrate X
+      // Integrate X & prevent horizontal clipping
       this.x += this.vx * dt;
       this.x = clamp(this.x, 12, maxWorldW - this.width - 12);
+      for (let i = 0; i < platforms.length; i += 1) {
+        const p = platforms[i];
+        if (p.type === "temporary" && p.collapsed) {
+          continue;
+        }
+        const overlapsY = this.y + this.height > p.y + 4 && this.y < p.y + p.height - 4;
+        if (!overlapsY) {
+          continue;
+        }
+        if (this.x + this.width > p.x && this.x < p.x + p.width) {
+          if (this.vx > 0) {
+            this.x = p.x - this.width;
+            this.vx = 0;
+          } else if (this.vx < 0) {
+            this.x = p.x + p.width;
+            this.vx = 0;
+          }
+        }
+      }
 
-      // Integrate Y & resolve platform collisions
+      // Integrate Y & resolve vertical platform collisions
       const prevBottom = this.y + this.height;
+      const prevTop = this.y;
       this.y += this.vy * dt;
       const wasOnGround = this.onGround;
       this.onGround = false;
+      this._standingPlatform = null;
 
       for (let i = 0; i < platforms.length; i += 1) {
         const p = platforms[i];
+        if (p.type === "temporary" && p.collapsed) {
+          continue;
+        }
         const overlapsX = this.x + this.width > p.x && this.x < p.x + p.width;
         if (!overlapsX) {
           continue;
         }
-        if (this.vy >= 0 && prevBottom <= p.y + 8 && this.y + this.height >= p.y) {
+        if (this.vy >= 0 && prevBottom <= p.y + 10 && this.y + this.height >= p.y) {
           this.y = p.y - this.height;
           this.vy = 0;
           this.onGround = true;
+          this._standingPlatform = p;
+          if (p.type === "temporary") {
+            p.triggered = true;
+          }
           if (!wasOnGround) {
             this._landingTimer = 0.16;
           }
+          break;
+        } else if (this.vy < 0 && prevTop >= p.y + p.height - 10 && this.y <= p.y + p.height) {
+          this.y = p.y + p.height;
+          this.vy = 0;
           break;
         }
       }

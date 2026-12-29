@@ -99,6 +99,7 @@
 
     startGame() {
       if (this.state.is(GameStates.MENU) || this.state.is(GameStates.READY)) {
+        this.level.resetPlatforms();
         this.player.reset(this.level.spawn.x, this.level.spawn.y);
         this.cameraX = 0;
         this.state.transitionTo(GameStates.RUNNING, { reason: "play" });
@@ -255,6 +256,7 @@
       this._caliperPulse = Math.sin(elapsed * 1.45);
 
       if (this.state.is(GameStates.RUNNING)) {
+        this.level.updateFixed(fixedDt, elapsed);
         if (this.input.wasAnyJustPressed(["KeyE"])) {
           const calibrated = this.level.tryCalibrateNear(this.player);
           if (calibrated) {

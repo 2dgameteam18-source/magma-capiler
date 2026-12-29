@@ -24,14 +24,30 @@
       this.spawn = { x: 100, y: WORLD.HEIGHT - 120 - 58 };
 
       this.platforms = [
-        { x: 0, y: WORLD.HEIGHT - 120, width: 420, height: 28 },
-        { x: 490, y: WORLD.HEIGHT - 190, width: 240, height: 24 },
-        { x: 800, y: WORLD.HEIGHT - 250, width: 280, height: 24 },
-        { x: 1160, y: WORLD.HEIGHT - 170, width: 340, height: 26 },
-        { x: 1580, y: WORLD.HEIGHT - 230, width: 260, height: 24 },
-        { x: 1920, y: WORLD.HEIGHT - 295, width: 240, height: 24 },
-        { x: 2240, y: WORLD.HEIGHT - 200, width: 320, height: 26 },
-        { x: 2640, y: WORLD.HEIGHT - 140, width: 560, height: 28 }
+        { x: 0, y: WORLD.HEIGHT - 120, width: 420, height: 28, type: "static" },
+        {
+          x: 490, y: WORLD.HEIGHT - 190, width: 210, height: 24, type: "moving",
+          baseX: 490, baseY: WORLD.HEIGHT - 190, moveAxis: "x", range: 70, speed: 1.5, phase: 0, dx: 0, dy: 0
+        },
+        { x: 800, y: WORLD.HEIGHT - 250, width: 280, height: 24, type: "static" },
+        {
+          x: 1160, y: WORLD.HEIGHT - 180, width: 170, height: 22, type: "temporary",
+          duration: 1.15, respawnDelay: 2.4, triggered: false, timer: 0, collapsed: false, respawnTimer: 0
+        },
+        {
+          x: 1380, y: WORLD.HEIGHT - 210, width: 170, height: 22, type: "temporary",
+          duration: 1.15, respawnDelay: 2.4, triggered: false, timer: 0, collapsed: false, respawnTimer: 0
+        },
+        {
+          x: 1620, y: WORLD.HEIGHT - 240, width: 210, height: 24, type: "moving",
+          baseX: 1620, baseY: WORLD.HEIGHT - 240, moveAxis: "y", range: 48, speed: 1.8, phase: 1.2, dx: 0, dy: 0
+        },
+        { x: 1920, y: WORLD.HEIGHT - 295, width: 240, height: 24, type: "static" },
+        {
+          x: 2240, y: WORLD.HEIGHT - 210, width: 220, height: 24, type: "moving",
+          baseX: 2240, baseY: WORLD.HEIGHT - 210, moveAxis: "x", range: 90, speed: 1.6, phase: 0.6, dx: 0, dy: 0
+        },
+        { x: 2640, y: WORLD.HEIGHT - 140, width: 560, height: 28, type: "static" }
       ];
 
       this.furnaces = [
@@ -61,6 +77,54 @@
         { id: "CS-02", x: 1990, y: WORLD.HEIGHT - 295 - 54, width: 42, height: 54, calibrated: false },
         { id: "CS-03", x: 2980, y: WORLD.HEIGHT - 140 - 54, width: 42, height: 54, calibrated: false }
       ];
+    }
+
+    resetPlatforms() {
+      for (let i = 0; i < this.platforms.length; i += 1) {
+        const p = this.platforms[i];
+        if (p.type === "moving") {
+          p.x = p.baseX;
+          p.y = p.baseY;
+          p.dx = 0;
+          p.dy = 0;
+        } else if (p.type === "temporary") {
+          p.triggered = false;
+          p.timer = 0;
+          p.collapsed = false;
+          p.respawnTimer = 0;
+        }
+      }
+    }
+
+    updateFixed(dt, elapsedTime) {
+      for (let i = 0; i < this.platforms.length; i += 1) {
+        const p = this.platforms[i];
+        if (p.type === "moving") {
+          const prevX = p.x;
+          const prevY = p.y;
+          const offset = Math.sin(elapsedTime * p.speed + p.phase) * p.range;
+          p.x = p.moveAxis === "x" ? p.baseX + offset : p.baseX;
+          p.y = p.moveAxis === "y" ? p.baseY + offset : p.baseY;
+          p.dx = p.x - prevX;
+          p.dy = p.y - prevY;
+        } else if (p.type === "temporary") {
+          if (p.collapsed) {
+            p.respawnTimer += dt;
+            if (p.respawnTimer >= p.respawnDelay) {
+              p.collapsed = false;
+              p.triggered = false;
+              p.timer = 0;
+              p.respawnTimer = 0;
+            }
+          } else if (p.triggered) {
+            p.timer += dt;
+            if (p.timer >= p.duration) {
+              p.collapsed = true;
+              p.respawnTimer = 0;
+            }
+          }
+        }
+      }
     }
 
     tryCalibrateNear(player) {
@@ -201,10 +265,35 @@
         }
       }
 
-      // Walkable Metal Platforms
+      // Walkable Metal Platforms (static, moving, temporary)
       for (let i = 0; i < this.platforms.length; i += 1) {
         const plat = this.platforms[i];
-        renderer.drawRivetedBeam(ctx, plat.x, plat.y, plat.width, plat.height, { rivetSpacing: 46 });
+        if (plat.type === "temporary" && plat.collapsed) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(255, 106, 26, 0.24)";
+          ctx.setLineDash([6, 6]);
+          ctx.strokeRect(plat.x, plat.y, plat.width, plat.height);
+          ctx.restore();
+          continue;
+        }
+
+        const shakeX =
+          plat.type === "temporary" && plat.triggered
+            ? Math.sin(elapsedTime * 55) * 2.5
+            : 0;
+        const edgeColor =
+          plat.type === "temporary"
+            ? plat.triggered
+              ? PALETTE.magmaBright
+              : "#8c4a27"
+            : plat.type === "moving"
+              ? PALETTE.brassBright
+              : PALETTE.ironEdge;
+
+        renderer.drawRivetedBeam(ctx, plat.x + shakeX, plat.y, plat.width, plat.height, {
+          rivetSpacing: 46,
+          edge: edgeColor
+        });
       }
 
       ctx.restore();
