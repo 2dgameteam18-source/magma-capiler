@@ -45,7 +45,7 @@
       }
 
       MC.Utils.assertDependencies(
-        ["Config", "Utils", "EventBus", "GameStates", "StateManager", "Viewport", "Renderer", "Engine", "InputManager", "Player", "MenuManager", "Game"],
+        ["Config", "Utils", "EventBus", "GameStates", "StateManager", "Viewport", "Renderer", "Engine", "InputManager", "Player", "Level1", "MenuManager", "Game"],
         "Bootstrap"
       );
 

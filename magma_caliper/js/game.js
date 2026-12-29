@@ -20,12 +20,13 @@
       "Engine",
       "InputManager",
       "Player",
+      "Level1",
       "MenuManager"
     ],
     "Game"
   );
 
-  const { Config, Utils, EventBus, GameStates, StateManager, Viewport, Renderer, Engine, InputManager, Player, MenuManager } = MC;
+  const { Config, Utils, EventBus, GameStates, StateManager, Viewport, Renderer, Engine, InputManager, Player, Level1, MenuManager } = MC;
   const { WORLD, PALETTE, LEVELS, AMBIENCE, TITLE, VERSION, PHASE } = Config;
 
   class Game {
@@ -46,12 +47,9 @@
       this.viewport = new Viewport(canvas, container, this.events);
       this.renderer = new Renderer(canvas, this.viewport);
       this.input = new InputManager();
-      this.player = new Player(110, WORLD.HEIGHT - 98 - 58);
-      this._platforms = [
-        { x: 0, y: WORLD.HEIGHT - 98, width: 286, height: 26 },
-        { x: 430, y: WORLD.HEIGHT - 168, width: 420, height: 22 },
-        { x: WORLD.WIDTH - 286, y: WORLD.HEIGHT - 98, width: 286, height: 26 }
-      ];
+      this.level = new Level1();
+      this.player = new Player(this.level.spawn.x, this.level.spawn.y);
+      this.cameraX = 0;
 
       this.menu = new MenuManager({
         onPlay: () => this.startGame(),
@@ -101,10 +99,11 @@
 
     startGame() {
       if (this.state.is(GameStates.MENU) || this.state.is(GameStates.READY)) {
-        this.player.reset();
+        this.player.reset(this.level.spawn.x, this.level.spawn.y);
+        this.cameraX = 0;
         this.state.transitionTo(GameStates.RUNNING, { reason: "play" });
         this.menu.hideMenu();
-        this._setNotice("FOUNDRY CALIBRATED — SESSION ACTIVE");
+        this._setNotice("L-01: THE BASALT FOUNDRY");
       }
     }
 
@@ -256,7 +255,19 @@
       this._caliperPulse = Math.sin(elapsed * 1.45);
 
       if (this.state.is(GameStates.RUNNING)) {
-        this.player.updateFixed(fixedDt, this.input, this._platforms, WORLD.HEIGHT - 46);
+        if (this.input.wasAnyJustPressed(["KeyE"])) {
+          const calibrated = this.level.tryCalibrateNear(this.player);
+          if (calibrated) {
+            this._setNotice("STATION " + calibrated.id + " CALIBRATED");
+          }
+        }
+        this.player.updateFixed(fixedDt, this.input, this.level.platforms, this.level.hazardY, this.level.width);
+        const targetCamX = Utils.clamp(
+          this.player.x - WORLD.WIDTH * 0.38,
+          0,
+          this.level.width - WORLD.WIDTH
+        );
+        this.cameraX = Utils.lerp(this.cameraX, targetCamX, Math.min(1, fixedDt * 7.5));
         this.input.endFrame();
       }
     }
@@ -295,20 +306,28 @@
       });
 
       this.renderer.registerLayer("architecture", 30, (ctx, frame) => {
-        this._drawArchitecture(ctx, frame);
+        this.level.drawParallax(ctx, this.cameraX, frame.elapsedTime);
+        this.level.drawWorld(ctx, this.cameraX, frame.elapsedTime, this.renderer, this.player);
       });
 
       this.renderer.registerLayer("caliper", 40, (ctx, frame) => {
-        this._drawCaliperInstrument(ctx, frame);
+        if (this.state.is(GameStates.MENU)) {
+          this._drawCaliperInstrument(ctx, frame);
+        } else {
+          this.renderer.drawVignette(ctx, WORLD.WIDTH, WORLD.HEIGHT, 0.52);
+        }
       });
 
       this.renderer.registerLayer("magma", 50, (ctx, frame) => {
-        this._drawMagmaTrough(ctx, frame);
+        this.level.drawMagma(ctx, this.cameraX, frame.elapsedTime);
       });
 
       this.renderer.registerLayer("player", 55, (ctx, frame) => {
         if (!this.state.is(GameStates.MENU)) {
+          ctx.save();
+          ctx.translate(-this.cameraX, 0);
           this.player.draw(ctx, frame.elapsedTime);
+          ctx.restore();
         }
       });
 

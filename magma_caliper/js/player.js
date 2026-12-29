@@ -90,7 +90,8 @@
       this.state = PlayerStates.DAMAGED;
     }
 
-    updateFixed(dt, input, platforms, hazardY) {
+    updateFixed(dt, input, platforms, hazardY, worldWidth) {
+      const maxWorldW = typeof worldWidth === "number" ? worldWidth : WORLD.WIDTH;
       this.animTime += dt;
 
       if (this._landingTimer > 0) {
@@ -142,7 +143,7 @@
 
       // Integrate X
       this.x += this.vx * dt;
-      this.x = clamp(this.x, 12, WORLD.WIDTH - this.width - 12);
+      this.x = clamp(this.x, 12, maxWorldW - this.width - 12);
 
       // Integrate Y & resolve platform collisions
       const prevBottom = this.y + this.height;
