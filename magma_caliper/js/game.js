@@ -90,6 +90,28 @@
       this._boundPointerDown = (e) => this.caliper.handlePointerDown(e.clientX, e.clientY);
       this._boundPointerMove = (e) => this.caliper.handlePointerMove(e.clientX, e.clientY);
       this._boundPointerUp = () => this.caliper.handlePointerUp();
+
+      this._completeOverlay = document.getElementById("level-complete-overlay");
+      this._completeSummary = document.getElementById("complete-summary");
+      this._btnNextLevel = document.getElementById("btn-next-level");
+      this._btnCompleteMenu = document.getElementById("btn-complete-menu");
+      if (this._btnNextLevel) {
+        this._btnNextLevel.addEventListener("click", () => {
+          this._setNotice("LEVEL 2: THE INFERNAL CALIBRATION COMPLEX — COMING IN PHASE 12");
+          if (this._completeOverlay) {
+            this._completeOverlay.hidden = true;
+          }
+          this.returnToMenu();
+        });
+      }
+      if (this._btnCompleteMenu) {
+        this._btnCompleteMenu.addEventListener("click", () => {
+          if (this._completeOverlay) {
+            this._completeOverlay.hidden = true;
+          }
+          this.returnToMenu();
+        });
+      }
       this._unsubscribeResize = this.events.on("viewport:resize", (metrics) => {
         this._setNotice("VIEWPORT " + metrics.displayWidth + "x" + metrics.displayHeight + " @" + metrics.dpr.toFixed(2) + "x");
       });
@@ -120,7 +142,7 @@
     }
 
     returnToMenu() {
-      if (this.state.is(GameStates.RUNNING) || this.state.is(GameStates.PAUSED)) {
+      if (this.state.is(GameStates.RUNNING) || this.state.is(GameStates.PAUSED) || this.state.is(GameStates.LEVEL_COMPLETE)) {
         this.state.transitionTo(GameStates.MENU, { reason: "menu" });
         this.menu.showMenu("main");
       }
@@ -281,6 +303,18 @@
         this.level.updateFixed(fixedDt, elapsed);
         this.level.updateHazards(fixedDt, elapsed, this.player);
         if (this.input.wasAnyJustPressed(["KeyE"])) {
+          if (this.level.tryEnterExitPortal(this.player)) {
+            this.audio.playCheckpointActivate();
+            this.state.transitionTo(GameStates.LEVEL_COMPLETE);
+            if (this._completeSummary) {
+              const acc = this.caliper.inspectedCount > 0 ? Math.round((this.caliper.correctCount / this.caliper.inspectedCount) * 100) : 100;
+              this._completeSummary.textContent = "THE BASALT FOUNDRY CLEARED • ACCURACY: " + acc + "%";
+            }
+            if (this._completeOverlay) {
+              this._completeOverlay.hidden = false;
+            }
+            return;
+          }
           const nearStation = this.level.tryCalibrateNear(this.player);
           if (nearStation) {
             this.audio.playCheckpointActivate();
@@ -662,6 +696,21 @@
       ctx.font = '700 13px "Consolas", monospace';
       ctx.fillStyle = PALETTE.magmaCore;
       ctx.fillText("TOKENS: " + tokStats.collected + " / " + tokStats.total, hpX + hpW + 18, hpY + 8);
+
+      // Objectives HUD (top-right below MENU button)
+      const obj = this.level.getObjectives(this.caliper);
+      const ox = WORLD.WIDTH - 246;
+      const oy = 56;
+      this.renderer.drawPanel(ctx, ox, oy, 224, 84, 5, PALETTE.telemetryBg, PALETTE.telemetryBorder);
+      ctx.textAlign = "left";
+      ctx.font = '700 11px "Consolas", monospace';
+      ctx.fillStyle = PALETTE.brassBright;
+      ctx.fillText("OBJECTIVES", ox + 12, oy + 16);
+      for (let i = 0; i < obj.items.length; i += 1) {
+        const it = obj.items[i];
+        ctx.fillStyle = it.done ? PALETTE.statusOk : PALETTE.textSecondary;
+        ctx.fillText((it.done ? "[✓] " : "[ ] ") + it.label, ox + 12, oy + 34 + i * 16);
+      }
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";

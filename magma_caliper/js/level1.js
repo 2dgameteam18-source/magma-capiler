@@ -126,6 +126,15 @@
       this.doors = [
         { id: "DOOR-01", x: 2650, y: WORLD.HEIGHT - 140 - 110, width: 24, height: 110, open: false, openProgress: 0 }
       ];
+
+      // Phase 11: Locked Exit Portal
+      this.exitPortal = {
+        x: 3090,
+        y: WORLD.HEIGHT - 140 - 84,
+        width: 52,
+        height: 84,
+        unlocked: false
+      };
     }
 
     resetPlatforms() {
@@ -230,6 +239,34 @@
           }
         }
       }
+    }
+
+    getObjectives(caliper) {
+      const tok = this.getTokenStats();
+      const tokensDone = tok.collected >= 5;
+      const machineryDone = Boolean(this.doors[0] && this.doors[0].open);
+      const inspectionDone = Boolean(caliper && caliper.inspectedCount >= caliper.components.length);
+      const allComplete = tokensDone && machineryDone && inspectionDone;
+      this.exitPortal.unlocked = allComplete;
+      return {
+        items: [
+          { label: "COLLECT TOKENS (" + tok.collected + "/5)", done: tokensDone },
+          { label: "UNLOCK DOOR-01", done: machineryDone },
+          { label: "SORT 5 PARTS (" + (caliper ? caliper.inspectedCount : 0) + "/5)", done: inspectionDone }
+        ],
+        allComplete
+      };
+    }
+
+    tryEnterExitPortal(player) {
+      if (!this.exitPortal.unlocked) {
+        return false;
+      }
+      const px = player.x + player.width * 0.5;
+      const py = player.y + player.height * 0.5;
+      const ex = this.exitPortal.x + this.exitPortal.width * 0.5;
+      const ey = this.exitPortal.y + this.exitPortal.height * 0.5;
+      return Math.hypot(px - ex, py - ey) <= 72;
     }
 
     tryInteractNear(player, particles, audio) {
@@ -603,6 +640,21 @@
             rivetSpacing: 28
           });
         }
+      }
+
+      // Exit Portal
+      const ep = this.exitPortal;
+      ctx.fillStyle = ep.unlocked ? "rgba(125, 226, 145, 0.22)" : "rgba(214, 54, 22, 0.16)";
+      ctx.strokeStyle = ep.unlocked ? PALETTE.statusOk : PALETTE.slagRed;
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(ep.x, ep.y, ep.width, ep.height);
+      ctx.strokeRect(ep.x, ep.y, ep.width, ep.height);
+      const pDist = Math.hypot(px - (ep.x + ep.width * 0.5), py - (ep.y + ep.height * 0.5));
+      if (pDist <= 72) {
+        ctx.textAlign = "center";
+        ctx.font = '700 11px "Consolas", monospace';
+        ctx.fillStyle = ep.unlocked ? PALETTE.statusOk : PALETTE.slagRed;
+        ctx.fillText(ep.unlocked ? "[E] FINISH LEVEL 1" : "PORTAL LOCKED", ep.x + ep.width * 0.5, ep.y - 12);
       }
 
       // Calibration Stations

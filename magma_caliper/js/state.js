@@ -18,6 +18,7 @@
     READY: "READY",
     RUNNING: "RUNNING",
     PAUSED: "PAUSED",
+    LEVEL_COMPLETE: "LEVEL_COMPLETE",
     ERROR: "ERROR"
   });
 
@@ -25,8 +26,9 @@
     BOOT: Object.freeze([GameStates.MENU, GameStates.READY, GameStates.ERROR]),
     MENU: Object.freeze([GameStates.RUNNING, GameStates.READY, GameStates.ERROR]),
     READY: Object.freeze([GameStates.MENU, GameStates.RUNNING, GameStates.PAUSED, GameStates.ERROR]),
-    RUNNING: Object.freeze([GameStates.PAUSED, GameStates.MENU, GameStates.READY, GameStates.ERROR]),
+    RUNNING: Object.freeze([GameStates.PAUSED, GameStates.MENU, GameStates.LEVEL_COMPLETE, GameStates.READY, GameStates.ERROR]),
     PAUSED: Object.freeze([GameStates.RUNNING, GameStates.MENU, GameStates.READY, GameStates.ERROR]),
+    LEVEL_COMPLETE: Object.freeze([GameStates.RUNNING, GameStates.MENU, GameStates.READY, GameStates.ERROR]),
     ERROR: Object.freeze([GameStates.BOOT, GameStates.MENU, GameStates.READY])
   });
 
