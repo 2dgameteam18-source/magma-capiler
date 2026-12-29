@@ -95,6 +95,13 @@
       this._boundPointerMove = (e) => this.caliper.handlePointerMove(e.clientX, e.clientY);
       this._boundPointerUp = () => this.caliper.handlePointerUp();
 
+      this._btnFullscreen = document.getElementById("btn-fullscreen");
+      if (this._btnFullscreen) {
+        this._btnFullscreen.addEventListener("click", () => {
+          this.toggleFullscreen();
+        });
+      }
+
       this._completeOverlay = document.getElementById("level-complete-overlay");
       this._completeKicker = document.getElementById("complete-kicker");
       this._completeTitle = document.getElementById("complete-title");
@@ -160,12 +167,25 @@
         this.cameraX = 0;
         this.state.transitionTo(GameStates.RUNNING, { reason: "play" });
         this.menu.hideMenu();
+        this.audio.startAmbience();
         this._setNotice("L-0" + this.level.id + ": " + this.level.name);
+      }
+    }
+
+    toggleFullscreen() {
+      const rootEl = document.getElementById("app-root") || document.documentElement;
+      if (!document.fullscreenElement) {
+        if (rootEl.requestFullscreen) {
+          rootEl.requestFullscreen().catch(() => {});
+        }
+      } else if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
       }
     }
 
     returnToMenu() {
       if (this.state.is(GameStates.RUNNING) || this.state.is(GameStates.PAUSED) || this.state.is(GameStates.LEVEL_COMPLETE)) {
+        this.audio.stopAmbience();
         this.state.transitionTo(GameStates.MENU, { reason: "menu" });
         this.menu.showMenu("main");
       }
@@ -375,6 +395,7 @@
           } else {
             const msg = this.level.tryInteractNear(this.player, this._particles, this.audio, this.caliper);
             if (msg) {
+              this.audio.playMachineryClank();
               this._setNotice(msg);
             }
           }
