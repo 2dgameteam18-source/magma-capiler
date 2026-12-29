@@ -22,13 +22,14 @@
       "InputManager",
       "Player",
       "Level1",
+      "Level2",
       "VernierCaliperUI",
       "MenuManager"
     ],
     "Game"
   );
 
-  const { Config, Utils, EventBus, GameStates, StateManager, Viewport, Renderer, Engine, SoundEngine, InputManager, Player, Level1, VernierCaliperUI, MenuManager } = MC;
+  const { Config, Utils, EventBus, GameStates, StateManager, Viewport, Renderer, Engine, SoundEngine, InputManager, Player, Level1, Level2, VernierCaliperUI, MenuManager } = MC;
   const { WORLD, PALETTE, LEVELS, AMBIENCE, TITLE, VERSION, PHASE } = Config;
 
   class Game {
@@ -50,7 +51,9 @@
       this.renderer = new Renderer(canvas, this.viewport);
       this.audio = new SoundEngine(this.menu.settings.masterVolume);
       this.input = new InputManager();
-      this.level = new Level1();
+      this._level1 = new Level1();
+      this._level2 = new Level2();
+      this.level = this._level1;
       this.caliper = new VernierCaliperUI(this.viewport);
       this.player = new Player(this.level.spawn.x, this.level.spawn.y);
       this.cameraX = 0;
@@ -97,11 +100,10 @@
       this._btnCompleteMenu = document.getElementById("btn-complete-menu");
       if (this._btnNextLevel) {
         this._btnNextLevel.addEventListener("click", () => {
-          this._setNotice("LEVEL 2: THE INFERNAL CALIBRATION COMPLEX — COMING IN PHASE 12");
           if (this._completeOverlay) {
             this._completeOverlay.hidden = true;
           }
-          this.returnToMenu();
+          this.startLevel(2);
         });
       }
       if (this._btnCompleteMenu) {
@@ -131,7 +133,12 @@
     }
 
     startGame() {
-      if (this.state.is(GameStates.MENU) || this.state.is(GameStates.READY)) {
+      this.startLevel(1);
+    }
+
+    startLevel(levelId) {
+      this.level = levelId === 2 ? this._level2 : this._level1;
+      if (this.state.is(GameStates.MENU) || this.state.is(GameStates.READY) || this.state.is(GameStates.LEVEL_COMPLETE)) {
         this.level.resetPlatforms();
         this.caliper.reset();
         this._particles = [];
@@ -139,7 +146,7 @@
         this.cameraX = 0;
         this.state.transitionTo(GameStates.RUNNING, { reason: "play" });
         this.menu.hideMenu();
-        this._setNotice("L-01: THE BASALT FOUNDRY");
+        this._setNotice("L-0" + this.level.id + ": " + this.level.name);
       }
     }
 
