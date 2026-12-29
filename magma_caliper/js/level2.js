@@ -119,6 +119,17 @@
         { x: 130, y: WORLD.HEIGHT - 134, width: 72, height: 8 },
         { x: 2940, y: WORLD.HEIGHT - 149, width: 82, height: 8 }
       ];
+
+      // Phase 15: Flame Jets & Electrified Machinery
+      this.flameJets = [
+        { x: 790, y: WORLD.HEIGHT - 265, width: 28, jetHeight: 110, cycle: 3.6, timer: 0.6 },
+        { x: 2740, y: WORLD.HEIGHT - 145, width: 28, jetHeight: 115, cycle: 3.8, timer: 1.9 }
+      ];
+
+      this.electrifiedMachinery = [
+        { x: 1730, y: WORLD.HEIGHT - 305 - 46, width: 42, height: 46, cycle: 3.4, timer: 0.3 },
+        { x: 3060, y: WORLD.HEIGHT - 145 - 46, width: 42, height: 46, cycle: 3.4, timer: 1.7 }
+      ];
     }
 
     resetPlatforms() {
@@ -388,6 +399,29 @@
           player.applyDamage(15, pcx < hs.x + hs.width * 0.5 ? -1 : 1);
         }
       }
+
+      // Flame Jets
+      for (let i = 0; i < this.flameJets.length; i += 1) {
+        const fj = this.flameJets[i];
+        fj.timer = (fj.timer + dt) % fj.cycle;
+        if (fj.timer >= fj.cycle - 0.95) {
+          const jy = fj.y - fj.jetHeight;
+          if (px + pw > fj.x && px < fj.x + fj.width && py + ph > jy && py < fj.y) {
+            player.applyDamage(25, pcx < fj.x + fj.width * 0.5 ? -1 : 1);
+          }
+        }
+      }
+
+      // Electrified Machinery
+      for (let i = 0; i < this.electrifiedMachinery.length; i += 1) {
+        const em = this.electrifiedMachinery[i];
+        em.timer = (em.timer + dt) % em.cycle;
+        if (em.timer >= em.cycle - 1.1) {
+          if (px + pw > em.x && px < em.x + em.width && py + ph > em.y && py < em.y + em.height) {
+            player.applyDamage(20, pcx < em.x + em.width * 0.5 ? -1 : 1);
+          }
+        }
+      }
     }
 
     drawParallax(ctx, cameraX, elapsedTime) {
@@ -624,11 +658,49 @@
       }
       for (let i = 0; i < this.crushingPresses.length; i += 1) {
         const cp = this.crushingPresses[i];
+        const warn = cp.timer / cp.cycle >= 0.4 && cp.timer / cp.cycle < 0.55;
         ctx.fillStyle = "#2b211e";
-        ctx.strokeStyle = PALETTE.brassBright;
+        ctx.strokeStyle = warn ? PALETTE.slagRed : PALETTE.brassBright;
         ctx.lineWidth = 2;
         ctx.fillRect(cp.x, cp.y, cp.width, cp.height);
         ctx.strokeRect(cp.x, cp.y, cp.width, cp.height);
+      }
+
+      // Flame Jets
+      for (let i = 0; i < this.flameJets.length; i += 1) {
+        const fj = this.flameJets[i];
+        const warn = fj.timer >= fj.cycle - 1.7 && fj.timer < fj.cycle - 0.95;
+        const active = fj.timer >= fj.cycle - 0.95;
+        ctx.fillStyle = warn ? PALETTE.magmaBright : "#3d261e";
+        ctx.fillRect(fj.x, fj.y - 6, fj.width, 6);
+        if (active) {
+          const grad = ctx.createLinearGradient(0, fj.y, 0, fj.y - fj.jetHeight);
+          grad.addColorStop(0, "rgba(255, 240, 179, 0.95)");
+          grad.addColorStop(0.5, "rgba(255, 92, 18, 0.75)");
+          grad.addColorStop(1, "rgba(255, 60, 10, 0)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(fj.x + 2, fj.y - fj.jetHeight, fj.width - 4, fj.jetHeight);
+        }
+      }
+
+      // Electrified Machinery
+      for (let i = 0; i < this.electrifiedMachinery.length; i += 1) {
+        const em = this.electrifiedMachinery[i];
+        const warn = em.timer >= em.cycle - 1.8 && em.timer < em.cycle - 1.1;
+        const active = em.timer >= em.cycle - 1.1;
+        ctx.fillStyle = "#242228";
+        ctx.strokeStyle = active ? "#7df9ff" : warn ? PALETTE.magmaBright : PALETTE.brassDark;
+        ctx.lineWidth = 2;
+        ctx.fillRect(em.x, em.y, em.width, em.height);
+        ctx.strokeRect(em.x, em.y, em.width, em.height);
+        if (active) {
+          ctx.strokeStyle = "#7df9ff";
+          ctx.beginPath();
+          ctx.moveTo(em.x + 6, em.y + 8);
+          ctx.lineTo(em.x + em.width - 6, em.y + em.height * 0.5);
+          ctx.lineTo(em.x + 8, em.y + em.height - 8);
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }
