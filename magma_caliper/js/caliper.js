@@ -1,0 +1,262 @@
+/**
+ * MAGMA CALIPER — Canvas-Based Vernier Caliper Interface (Phase 9)
+ * Interactive precision vernier caliper with 0.05 mm increments, mouse drag,
+ * arrow-key adjustment, measurement locking, and millimeter readout.
+ * Depends on: Config, Utils
+ * Exports: MagmaCaliper.VernierCaliperUI
+ */
+(function (root) {
+  "use strict";
+
+  const MC = (root.MagmaCaliper = root.MagmaCaliper || {});
+  MC.Utils.assertDependencies(["Config", "Utils"], "VernierCaliperUI");
+
+  const { PALETTE, WORLD } = MC.Config;
+  const { clamp } = MC.Utils;
+
+  class VernierCaliperUI {
+    constructor(viewport) {
+      this.viewport = viewport;
+      this.isOpen = false;
+      this.station = null;
+      this.measurementMm = 24.5;
+      this.locked = false;
+      this._dragging = false;
+
+      // Layout constants in logical 1280x720 space
+      this._scaleX0 = 320;
+      this._scaleY = 340;
+      this._pxPerMm = 6.2; // 100 mm = 620 px
+      this._maxMm = 100;
+
+      this._lockBtn = { x: 460, y: 495, w: 160, h: 38 };
+      this._closeBtn = { x: 660, y: 495, w: 160, h: 38 };
+    }
+
+    open(station) {
+      this.isOpen = true;
+      this.station = station || null;
+      this._dragging = false;
+    }
+
+    close() {
+      this.isOpen = false;
+      this._dragging = false;
+    }
+
+    toggleLock() {
+      this.locked = !this.locked;
+    }
+
+    adjust(deltaMm) {
+      if (this.locked) {
+        return;
+      }
+      const next = clamp(this.measurementMm + deltaMm, 0, this._maxMm);
+      this.measurementMm = Math.round(next * 20) / 20; // 0.05 mm step
+    }
+
+    handleKeyDown(event) {
+      if (!this.isOpen) {
+        return false;
+      }
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        this.adjust(-0.05);
+        return true;
+      }
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        this.adjust(0.05);
+        return true;
+      }
+      if (event.key === "l" || event.key === "L") {
+        event.preventDefault();
+        this.toggleLock();
+        return true;
+      }
+      if (event.key === "Escape" || event.key === "e" || event.key === "E") {
+        event.preventDefault();
+        this.close();
+        return true;
+      }
+      return false;
+    }
+
+    handlePointerDown(clientX, clientY) {
+      if (!this.isOpen) {
+        return;
+      }
+      const pt = this.viewport.screenToWorld(clientX, clientY);
+      if (this._hitRect(pt, this._lockBtn)) {
+        this.toggleLock();
+        return;
+      }
+      if (this._hitRect(pt, this._closeBtn)) {
+        this.close();
+        return;
+      }
+      if (!this.locked && pt.y >= 260 && pt.y <= 450) {
+        this._dragging = true;
+        this._setFromWorldX(pt.x);
+      }
+    }
+
+    handlePointerMove(clientX, clientY) {
+      if (!this.isOpen || !this._dragging || this.locked) {
+        return;
+      }
+      const pt = this.viewport.screenToWorld(clientX, clientY);
+      this._setFromWorldX(pt.x);
+    }
+
+    handlePointerUp() {
+      this._dragging = false;
+    }
+
+    _setFromWorldX(worldX) {
+      const mm = clamp((worldX - this._scaleX0) / this._pxPerMm, 0, this._maxMm);
+      this.measurementMm = Math.round(mm * 20) / 20;
+    }
+
+    _hitRect(pt, r) {
+      return pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h;
+    }
+
+    draw(ctx) {
+      if (!this.isOpen) {
+        return;
+      }
+
+      // Dim backdrop
+      ctx.fillStyle = "rgba(8, 5, 4, 0.82)";
+      ctx.fillRect(0, 0, WORLD.WIDTH, WORLD.HEIGHT);
+
+      // Outer industrial frame
+      ctx.fillStyle = "#1b1412";
+      ctx.strokeStyle = PALETTE.brassBright;
+      ctx.lineWidth = 2;
+      ctx.fillRect(190, 120, 900, 440);
+      ctx.strokeRect(190, 120, 900, 440);
+
+      ctx.textAlign = "center";
+      ctx.font = '700 18px "Consolas", monospace';
+      ctx.fillStyle = PALETTE.brassBright;
+      ctx.fillText(
+        "VERNIER CALIPER CALIBRATION BENCH" + (this.station ? "  •  " + this.station.id : ""),
+        WORLD.WIDTH * 0.5,
+        155
+      );
+
+      // Main scale beam
+      const beamX = this._scaleX0 - 20;
+      const beamY = this._scaleY - 24;
+      const beamW = this._maxMm * this._pxPerMm + 90;
+      ctx.fillStyle = "#352b27";
+      ctx.strokeStyle = "#7a6152";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(beamX, beamY, beamW, 44);
+      ctx.strokeRect(beamX, beamY, beamW, 44);
+
+      // Fixed jaw
+      ctx.fillStyle = "#483a34";
+      ctx.beginPath();
+      ctx.moveTo(this._scaleX0 - 24, beamY);
+      ctx.lineTo(this._scaleX0, beamY);
+      ctx.lineTo(this._scaleX0, beamY + 115);
+      ctx.lineTo(this._scaleX0 - 24, beamY + 95);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Main scale millimeter ticks (0..100 mm)
+      ctx.strokeStyle = PALETTE.textPrimary;
+      ctx.fillStyle = PALETTE.textSecondary;
+      ctx.font = '600 10px "Consolas", monospace';
+      for (let mm = 0; mm <= this._maxMm; mm += 1) {
+        const tx = this._scaleX0 + mm * this._pxPerMm;
+        const isCm = mm % 10 === 0;
+        const isHalf = mm % 5 === 0;
+        const tickH = isCm ? 16 : isHalf ? 11 : 6;
+        ctx.lineWidth = isCm ? 1.5 : 1;
+        ctx.beginPath();
+        ctx.moveTo(tx, beamY + 44);
+        ctx.lineTo(tx, beamY + 44 - tickH);
+        ctx.stroke();
+        if (isCm) {
+          ctx.fillText(String(mm), tx, beamY + 16);
+        }
+      }
+
+      // Movable jaw + Vernier scale
+      const jawX = this._scaleX0 + this.measurementMm * this._pxPerMm;
+      ctx.fillStyle = this.locked ? "#3d2a1d" : "#554239";
+      ctx.strokeStyle = this.locked ? PALETTE.magmaBright : PALETTE.brassBright;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(jawX, beamY + 44);
+      ctx.lineTo(jawX + 24, beamY + 44);
+      ctx.lineTo(jawX + 24, beamY + 95);
+      ctx.lineTo(jawX, beamY + 115);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Vernier slider housing (20 divisions = 19 mm -> 0.05 mm least count)
+      const vernierW = 19 * this._pxPerMm + 16;
+      ctx.fillStyle = "#2b211d";
+      ctx.fillRect(jawX - 4, beamY + 44, vernierW, 30);
+      ctx.strokeRect(jawX - 4, beamY + 44, vernierW, 30);
+
+      ctx.strokeStyle = PALETTE.magmaCore;
+      ctx.lineWidth = 1;
+      for (let v = 0; v <= 20; v += 1) {
+        const vx = jawX + v * (19 / 20) * this._pxPerMm;
+        const vh = v % 2 === 0 ? 12 : 7;
+        ctx.beginPath();
+        ctx.moveTo(vx, beamY + 44);
+        ctx.lineTo(vx, beamY + 44 + vh);
+        ctx.stroke();
+      }
+
+      // Accurate millimeter readout
+      const mainMm = Math.floor(this.measurementMm + 1e-6);
+      const vernierMm = Math.round((this.measurementMm - mainMm) * 100) / 100;
+      ctx.font = '800 30px "Consolas", monospace';
+      ctx.fillStyle = this.locked ? PALETTE.statusOk : PALETTE.magmaCore;
+      ctx.fillText(this.measurementMm.toFixed(2) + " mm", WORLD.WIDTH * 0.5, 222);
+
+      ctx.font = '600 13px "Consolas", monospace';
+      ctx.fillStyle = PALETTE.textSecondary;
+      ctx.fillText(
+        "MAIN: " + mainMm.toFixed(0) + " mm  +  VERNIER: " + vernierMm.toFixed(2) + " mm" + (this.locked ? "  [LOCKED]" : ""),
+        WORLD.WIDTH * 0.5,
+        252
+      );
+
+      // Lock & Close buttons
+      this._drawBtn(ctx, this._lockBtn, this.locked ? "UNLOCK [L]" : "LOCK [L]", this.locked);
+      this._drawBtn(ctx, this._closeBtn, "CLOSE [ESC]", false);
+
+      ctx.font = '600 12px "Consolas", monospace';
+      ctx.fillStyle = PALETTE.textMuted;
+      ctx.fillText("DRAG JAW OR USE [LEFT / RIGHT] ARROWS (0.05 mm)", WORLD.WIDTH * 0.5, 472);
+    }
+
+    _drawBtn(ctx, r, label, active) {
+      ctx.fillStyle = active ? "#481e0f" : "#2b211d";
+      ctx.strokeStyle = active ? PALETTE.magmaBright : PALETTE.brassBright;
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = '700 13px "Consolas", monospace';
+      ctx.fillStyle = PALETTE.textPrimary;
+      ctx.fillText(label, r.x + r.w * 0.5, r.y + r.h * 0.5);
+    }
+  }
+
+  MC.VernierCaliperUI = VernierCaliperUI;
+})(window);

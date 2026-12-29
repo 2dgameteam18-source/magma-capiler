@@ -22,12 +22,13 @@
       "InputManager",
       "Player",
       "Level1",
+      "VernierCaliperUI",
       "MenuManager"
     ],
     "Game"
   );
 
-  const { Config, Utils, EventBus, GameStates, StateManager, Viewport, Renderer, Engine, SoundEngine, InputManager, Player, Level1, MenuManager } = MC;
+  const { Config, Utils, EventBus, GameStates, StateManager, Viewport, Renderer, Engine, SoundEngine, InputManager, Player, Level1, VernierCaliperUI, MenuManager } = MC;
   const { WORLD, PALETTE, LEVELS, AMBIENCE, TITLE, VERSION, PHASE } = Config;
 
   class Game {
@@ -50,6 +51,7 @@
       this.audio = new SoundEngine(this.menu.settings.masterVolume);
       this.input = new InputManager();
       this.level = new Level1();
+      this.caliper = new VernierCaliperUI(this.viewport);
       this.player = new Player(this.level.spawn.x, this.level.spawn.y);
       this.cameraX = 0;
       this._particles = [];
@@ -85,6 +87,9 @@
       });
 
       this._boundKeyDown = (event) => this._handleKeyDown(event);
+      this._boundPointerDown = (e) => this.caliper.handlePointerDown(e.clientX, e.clientY);
+      this._boundPointerMove = (e) => this.caliper.handlePointerMove(e.clientX, e.clientY);
+      this._boundPointerUp = () => this.caliper.handlePointerUp();
       this._unsubscribeResize = this.events.on("viewport:resize", (metrics) => {
         this._setNotice("VIEWPORT " + metrics.displayWidth + "x" + metrics.displayHeight + " @" + metrics.dpr.toFixed(2) + "x");
       });
@@ -94,6 +99,9 @@
       this.viewport.attach();
       this.input.attach();
       window.addEventListener("keydown", this._boundKeyDown);
+      this.canvas.addEventListener("pointerdown", this._boundPointerDown);
+      window.addEventListener("pointermove", this._boundPointerMove);
+      window.addEventListener("pointerup", this._boundPointerUp);
 
       this.state.transitionTo(GameStates.MENU);
       this.menu.showMenu("main");
@@ -124,6 +132,9 @@
       this.input.detach();
       this.menu.destroy();
       window.removeEventListener("keydown", this._boundKeyDown);
+      this.canvas.removeEventListener("pointerdown", this._boundPointerDown);
+      window.removeEventListener("pointermove", this._boundPointerMove);
+      window.removeEventListener("pointerup", this._boundPointerUp);
       if (this._unsubscribeResize) {
         this._unsubscribeResize();
         this._unsubscribeResize = null;
@@ -186,6 +197,11 @@
     }
 
     _handleKeyDown(event) {
+      if (this.caliper && this.caliper.isOpen) {
+        if (this.caliper.handleKeyDown(event)) {
+          return;
+        }
+      }
       const key = event.key;
 
       if (key === "Escape") {
@@ -261,13 +277,20 @@
       this._innerRingAngle = (this._innerRingAngle - fixedDt * 0.28) % (Math.PI * 2);
       this._caliperPulse = Math.sin(elapsed * 1.45);
 
-      if (this.state.is(GameStates.RUNNING)) {
+      if (this.state.is(GameStates.RUNNING) && !this.caliper.isOpen) {
         this.level.updateFixed(fixedDt, elapsed);
         this.level.updateHazards(fixedDt, elapsed, this.player);
         if (this.input.wasAnyJustPressed(["KeyE"])) {
-          const msg = this.level.tryInteractNear(this.player, this._particles, this.audio);
-          if (msg) {
-            this._setNotice(msg);
+          const nearStation = this.level.tryCalibrateNear(this.player);
+          if (nearStation) {
+            this.audio.playCheckpointActivate();
+            this.caliper.open(nearStation);
+            this._setNotice("CALIBRATION BENCH " + nearStation.id);
+          } else {
+            const msg = this.level.tryInteractNear(this.player, this._particles, this.audio);
+            if (msg) {
+              this._setNotice(msg);
+            }
           }
         }
         this.level.collectTokensNear(this.player, this._particles, this.audio);
@@ -367,6 +390,7 @@
       this.renderer.registerLayer("ui", 70, (ctx, frame) => {
         if (!this.state.is(GameStates.MENU)) {
           this._drawInGameOverlay(ctx, frame);
+          this.caliper.draw(ctx);
         }
       });
 
