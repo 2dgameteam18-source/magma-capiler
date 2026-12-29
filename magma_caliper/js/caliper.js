@@ -54,9 +54,10 @@
       this._dragging = false;
     }
 
-    reset() {
+    reset(advancedMode) {
       this.isOpen = false;
       this.station = null;
+      this.advancedMode = Boolean(advancedMode);
       this.measurementMm = 24.5;
       this.locked = false;
       this._dragging = false;
@@ -64,9 +65,21 @@
       this.inspectedCount = 0;
       this.correctCount = 0;
       this.lastFeedback = "";
-      for (let i = 0; i < this.components.length; i += 1) {
-        this.components[i].result = null;
-      }
+      this.components = this.advancedMode
+        ? [
+            { id: "PIN-2A", name: "TURBINE PIN", target: 28.45, tolerance: 0.05, actual: 28.45, result: null },
+            { id: "GEAR-2B", name: "CRUCIBLE GEAR", target: 52.3, tolerance: 0.05, actual: 52.4, result: null },
+            { id: "BUSH-2C", name: "THERMAL BUSHING", target: 19.65, tolerance: 0.05, actual: 19.65, result: null },
+            { id: "COLLAR-2D", name: "VALVE COLLAR", target: 41.15, tolerance: 0.05, actual: 41.25, result: null },
+            { id: "FLANGE-2E", name: "CORE FLANGE", target: 68.8, tolerance: 0.05, actual: 68.8, result: null }
+          ]
+        : [
+            { id: "PIN-01", name: "PIN", target: 24.5, tolerance: 0.15, actual: 24.55, result: null },
+            { id: "GEAR-02", name: "GEAR", target: 42.0, tolerance: 0.2, actual: 42.45, result: null },
+            { id: "BUSH-03", name: "BUSHING", target: 18.25, tolerance: 0.1, actual: 18.2, result: null },
+            { id: "COLLAR-04", name: "COLLAR", target: 35.8, tolerance: 0.15, actual: 36.15, result: null },
+            { id: "FLANGE-05", name: "FLANGE", target: 60.0, tolerance: 0.25, actual: 60.1, result: null }
+          ];
     }
 
     close() {
@@ -157,6 +170,10 @@
         return;
       }
       const comp = this.components[this.currentIndex];
+      if (this.advancedMode && (!this.locked || Math.abs(this.measurementMm - comp.actual) > 0.051)) {
+        this.lastFeedback = "LOCK CALIPER ON PART (±0.05 mm) BEFORE SORTING";
+        return;
+      }
       const withinSpec = Math.abs(comp.actual - comp.target) <= comp.tolerance;
       const isCorrect =
         (choice === "accept" && withinSpec) || (choice === "reject" && !withinSpec);

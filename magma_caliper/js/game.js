@@ -140,7 +140,7 @@
       this.level = levelId === 2 ? this._level2 : this._level1;
       if (this.state.is(GameStates.MENU) || this.state.is(GameStates.READY) || this.state.is(GameStates.LEVEL_COMPLETE)) {
         this.level.resetPlatforms();
-        this.caliper.reset();
+        this.caliper.reset(this.level.id === 2);
         this._particles = [];
         this.player.reset(this.level.spawn.x, this.level.spawn.y);
         this.cameraX = 0;
