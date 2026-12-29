@@ -102,9 +102,24 @@
         { x: 150, y: WORLD.HEIGHT - 124, width: 76, height: 8 },
         { x: 2790, y: WORLD.HEIGHT - 144, width: 84, height: 8 }
       ];
+
+      // Phase 7: Glowing Energy Tokens
+      this.tokens = [
+        { x: 260, y: WORLD.HEIGHT - 165, collected: false },
+        { x: 590, y: WORLD.HEIGHT - 235, collected: false },
+        { x: 870, y: WORLD.HEIGHT - 295, collected: false },
+        { x: 1240, y: WORLD.HEIGHT - 225, collected: false },
+        { x: 1460, y: WORLD.HEIGHT - 255, collected: false },
+        { x: 1720, y: WORLD.HEIGHT - 285, collected: false },
+        { x: 2340, y: WORLD.HEIGHT - 255, collected: false },
+        { x: 2880, y: WORLD.HEIGHT - 185, collected: false }
+      ];
     }
 
     resetPlatforms() {
+      for (let i = 0; i < this.tokens.length; i += 1) {
+        this.tokens[i].collected = false;
+      }
       for (let i = 0; i < this.platforms.length; i += 1) {
         const p = this.platforms[i];
         if (p.type === "moving") {
@@ -146,6 +161,49 @@
             if (p.timer >= p.duration) {
               p.collapsed = true;
               p.respawnTimer = 0;
+            }
+          }
+        }
+      }
+    }
+
+    getTokenStats() {
+      let collected = 0;
+      for (let i = 0; i < this.tokens.length; i += 1) {
+        if (this.tokens[i].collected) {
+          collected += 1;
+        }
+      }
+      return { collected, total: this.tokens.length };
+    }
+
+    collectTokensNear(player, particles, audio) {
+      const pcx = player.x + player.width * 0.5;
+      const pcy = player.y + player.height * 0.5;
+      for (let i = 0; i < this.tokens.length; i += 1) {
+        const tok = this.tokens[i];
+        if (tok.collected) {
+          continue;
+        }
+        if (Math.hypot(pcx - tok.x, pcy - tok.y) <= 34) {
+          tok.collected = true;
+          if (audio) {
+            audio.playTokenCollect();
+          }
+          if (particles) {
+            for (let p = 0; p < 14; p += 1) {
+              const ang = (p / 14) * Math.PI * 2;
+              const spd = 60 + Math.random() * 110;
+              particles.push({
+                x: tok.x,
+                y: tok.y,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                life: 0.45,
+                maxLife: 0.45,
+                color: p % 2 === 0 ? PALETTE.magmaCore : PALETTE.magmaBright,
+                radius: 2.5 + Math.random() * 2
+              });
             }
           }
         }
@@ -460,6 +518,36 @@
           ctx.fillStyle = PALETTE.magmaCore;
           ctx.fillText("[E] CALIBRATE", st.x + st.width * 0.5, st.y - 12);
         }
+      }
+
+      // Glowing Energy Tokens
+      for (let i = 0; i < this.tokens.length; i += 1) {
+        const tok = this.tokens[i];
+        if (tok.collected) {
+          continue;
+        }
+        const bob = Math.sin(elapsedTime * 4 + i) * 5;
+        const ty = tok.y + bob;
+        const glow = ctx.createRadialGradient(tok.x, ty, 2, tok.x, ty, 20);
+        glow.addColorStop(0, "rgba(255, 240, 179, 0.95)");
+        glow.addColorStop(0.5, "rgba(255, 138, 36, 0.45)");
+        glow.addColorStop(1, "rgba(255, 90, 20, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(tok.x, ty, 20, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = PALETTE.magmaCore;
+        ctx.strokeStyle = PALETTE.brassBright;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(tok.x, ty - 10);
+        ctx.lineTo(tok.x + 8, ty);
+        ctx.lineTo(tok.x, ty + 10);
+        ctx.lineTo(tok.x - 8, ty);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       }
 
       // Walkable Metal Platforms (static, moving, temporary)

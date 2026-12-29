@@ -18,6 +18,7 @@
       "Viewport",
       "Renderer",
       "Engine",
+      "SoundEngine",
       "InputManager",
       "Player",
       "Level1",
@@ -26,7 +27,7 @@
     "Game"
   );
 
-  const { Config, Utils, EventBus, GameStates, StateManager, Viewport, Renderer, Engine, InputManager, Player, Level1, MenuManager } = MC;
+  const { Config, Utils, EventBus, GameStates, StateManager, Viewport, Renderer, Engine, SoundEngine, InputManager, Player, Level1, MenuManager } = MC;
   const { WORLD, PALETTE, LEVELS, AMBIENCE, TITLE, VERSION, PHASE } = Config;
 
   class Game {
@@ -46,10 +47,12 @@
       this.state = new StateManager(this.events, GameStates.BOOT);
       this.viewport = new Viewport(canvas, container, this.events);
       this.renderer = new Renderer(canvas, this.viewport);
+      this.audio = new SoundEngine(this.menu.settings.masterVolume);
       this.input = new InputManager();
       this.level = new Level1();
       this.player = new Player(this.level.spawn.x, this.level.spawn.y);
       this.cameraX = 0;
+      this._particles = [];
 
       this.menu = new MenuManager({
         onPlay: () => this.startGame(),
@@ -159,6 +162,9 @@
     _applySettings(settings) {
       this.showTelemetry = Boolean(settings.showTelemetry);
       this.renderer.setLayerVisibility("telemetry", this.showTelemetry);
+      if (this.audio) {
+        this.audio.setVolume(settings.masterVolume);
+      }
 
       const nextEmberDensity = Boolean(settings.highDensityEmbers);
       if (nextEmberDensity !== this.highDensityEmbers) {
@@ -261,9 +267,24 @@
         if (this.input.wasAnyJustPressed(["KeyE"])) {
           const calibrated = this.level.tryCalibrateNear(this.player);
           if (calibrated) {
-            this._setNotice("STATION " + calibrated.id + " CALIBRATED");
+            this.audio.playCheckpointActivate();
+            this._setNotice("CHECKPOINT " + calibrated.id + " ACTIVATED");
+            for (let p = 0; p < 18; p += 1) {
+              const ang = (p / 18) * Math.PI * 2;
+              this._particles.push({
+                x: calibrated.x + calibrated.width * 0.5,
+                y: calibrated.y + 16,
+                vx: Math.cos(ang) * (70 + Math.random() * 90),
+                vy: Math.sin(ang) * (70 + Math.random() * 90),
+                life: 0.55,
+                maxLife: 0.55,
+                color: PALETTE.statusOk,
+                radius: 3
+              });
+            }
           }
         }
+        this.level.collectTokensNear(this.player, this._particles, this.audio);
         this.player.updateFixed(fixedDt, this.input, this.level.platforms, this.level.hazardY, this.level.width);
         const targetCamX = Utils.clamp(
           this.player.x - WORLD.WIDTH * 0.38,
@@ -287,6 +308,16 @@
           ember.x = WORLD.WIDTH + 10;
         } else if (ember.x > WORLD.WIDTH + 10) {
           ember.x = -10;
+        }
+      }
+
+      for (let i = this._particles.length - 1; i >= 0; i -= 1) {
+        const pt = this._particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          this._particles.splice(i, 1);
         }
       }
 
@@ -331,6 +362,14 @@
           ctx.save();
           ctx.translate(-this.cameraX, 0);
           this.player.draw(ctx, frame.elapsedTime);
+          for (let i = 0; i < this._particles.length; i += 1) {
+            const pt = this._particles[i];
+            ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+            ctx.fillStyle = pt.color;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+            ctx.fill();
+          }
           ctx.restore();
         }
       });
@@ -606,6 +645,13 @@
       ctx.strokeStyle = PALETTE.brassBright;
       ctx.lineWidth = 1;
       ctx.strokeRect(hpX, hpY, hpW, hpH);
+
+      // Token Counter HUD
+      const tokStats = this.level.getTokenStats();
+      ctx.textAlign = "left";
+      ctx.font = '700 13px "Consolas", monospace';
+      ctx.fillStyle = PALETTE.magmaCore;
+      ctx.fillText("TOKENS: " + tokStats.collected + " / " + tokStats.total, hpX + hpW + 18, hpY + 8);
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
