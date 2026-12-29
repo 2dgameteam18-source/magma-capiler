@@ -141,6 +141,21 @@
       for (let i = 0; i < this.tokens.length; i += 1) {
         this.tokens[i].collected = false;
       }
+      if (this.interactables) {
+        for (let i = 0; i < this.interactables.length; i += 1) {
+          this.interactables[i].active = false;
+        }
+      }
+      if (this.doors) {
+        for (let i = 0; i < this.doors.length; i += 1) {
+          this.doors[i].open = false;
+          this.doors[i].openProgress = 0;
+        }
+      }
+      for (let i = 0; i < this.calibrationStations.length; i += 1) {
+        this.calibrationStations[i].calibrated = false;
+      }
+      this.exitPortal.unlocked = false;
       for (let i = 0; i < this.platforms.length; i += 1) {
         const p = this.platforms[i];
         if (p.type === "moving") {

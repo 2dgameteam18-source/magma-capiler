@@ -133,6 +133,8 @@
     startGame() {
       if (this.state.is(GameStates.MENU) || this.state.is(GameStates.READY)) {
         this.level.resetPlatforms();
+        this.caliper.reset();
+        this._particles = [];
         this.player.reset(this.level.spawn.x, this.level.spawn.y);
         this.cameraX = 0;
         this.state.transitionTo(GameStates.RUNNING, { reason: "play" });

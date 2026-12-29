@@ -54,6 +54,21 @@
       this._dragging = false;
     }
 
+    reset() {
+      this.isOpen = false;
+      this.station = null;
+      this.measurementMm = 24.5;
+      this.locked = false;
+      this._dragging = false;
+      this.currentIndex = 0;
+      this.inspectedCount = 0;
+      this.correctCount = 0;
+      this.lastFeedback = "";
+      for (let i = 0; i < this.components.length; i += 1) {
+        this.components[i].result = null;
+      }
+    }
+
     close() {
       this.isOpen = false;
       this._dragging = false;
